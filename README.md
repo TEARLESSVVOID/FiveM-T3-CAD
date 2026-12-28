@@ -262,23 +262,16 @@ T3 CAD is still being built. Planned work includes:
 - **Vanilla ES modules and CSS** for the web front end — no bundler, no framework, no build step
 - **Server-Sent Events** for real-time browser updates
 
-## More from TEARLESSVVOID
+## Standalone repositories
 
-Other standalone FiveM resources live in their own repositories — see the full list at
-[github.com/TEARLESSVVOID?tab=repositories](https://github.com/TEARLESSVVOID?tab=repositories).
+Two resources in this suite are also published as their own standalone repositories:
 
-| Repository | What it is |
+| Resource in this suite | Standalone repository |
 | --- | --- |
-| [FiveM-T3-RPchat](https://github.com/TEARLESSVVOID/FiveM-T3-RPchat) | Standalone NUI roleplay chat with six RP channels and image messages |
-| [FiveM-T3-idcard](https://github.com/TEARLESSVVOID/FiveM-T3-idcard) | The ID card system as a single standalone resource |
-| [FiveM-T3-Notice](https://github.com/TEARLESSVVOID/FiveM-T3-Notice) | The notification system as a single standalone resource |
-| [FiveM-Better-steering](https://github.com/TEARLESSVVOID/FiveM-Better-steering) | Improved vehicle steering feel |
-| [FiveM-velvet_keys](https://github.com/TEARLESSVVOID/FiveM-velvet_keys) | Vehicle key management |
-| [FiveM-background_radio_chatter](https://github.com/TEARLESSVVOID/FiveM-background_radio_chatter) | Ambient radio chatter for immersion |
-| [FiveM-Disable-the-idle-Afk-cam](https://github.com/TEARLESSVVOID/FiveM-Disable-the-idle-Afk-cam) | Disables the idle AFK camera |
+| T3-idcard | [FiveM-T3-idcard](https://github.com/TEARLESSVVOID/FiveM-T3-idcard) |
+| T3-Notice | [FiveM-T3-Notice](https://github.com/TEARLESSVVOID/FiveM-T3-Notice) |
 
-The T3-Notice screenshots referenced in [T3-Notice/README.md](T3-Notice/README.md) and all other
-project images live in [docs/preview](docs/preview).
+If you only need one of these resources without the rest of the suite, install the standalone repo instead. Related T3 family resources, such as the [FiveM-T3-RPchat](https://github.com/TEARLESSVVOID/FiveM-T3-RPchat) roleplay chat, live in their own repositories as well.
 
 ## License
 
