@@ -15,5 +15,6 @@ const FILES = {
 
 export function portraitImg(deptId) {
     const file = FILES[deptId] || FILES.civilian;
-    return '<img src="' + BASE + file + '" alt="" loading="lazy" draggable="false">';
+    // 同步加载不懒加载：刷新时图片随首帧一起就位，避免卡片先空后弹入
+    return '<img src="' + BASE + file + '" alt="" draggable="false" decoding="async">';
 }

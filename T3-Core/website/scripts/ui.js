@@ -40,7 +40,9 @@ function applyBackground(p) {
         body.style.backgroundPosition = 'center';
         body.style.backgroundAttachment = 'fixed';
     } else {
+        // 管理员清空背景图：去掉图片但保留色调，其余交给 CSS 默认层
         body.style.backgroundImage = 'none';
+        body.style.backgroundColor = tint;
     }
 }
 

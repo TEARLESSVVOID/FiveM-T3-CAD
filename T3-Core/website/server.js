@@ -99,24 +99,42 @@ function resolveFile(pathname) {
     return null;
 }
 
-function serveStatic(pathname, res) {
+function serveStatic(pathname, req, res) {
     const filePath = resolveFile(pathname);
     if (!filePath) {
         res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end('Not Found');
         return;
     }
-    fs.readFile(filePath, function (err, buf) {
-        if (err) {
+    fs.stat(filePath, function (err, stat) {
+        if (err || !stat.isFile()) {
             res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
             res.end('Not Found');
             return;
         }
-        res.writeHead(200, {
-            'Content-Type':  MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
-            'Cache-Control': 'no-cache'
+        // ETag 协商缓存：刷新时浏览器带 If-None-Match 回来，未变更直接 304 复用本地资源，
+        // 避免每次刷新都重新下载字体图片导致 UI 闪动
+        const etag = '"' + stat.size + '-' + stat.mtimeMs + '"';
+        const headers = {
+            'Cache-Control': 'no-cache',
+            'ETag': etag,
+            'Last-Modified': stat.mtime.toUTCString()
+        };
+        if (req.headers['if-none-match'] === etag) {
+            res.writeHead(304, headers);
+            res.end();
+            return;
+        }
+        fs.readFile(filePath, function (err2, buf) {
+            if (err2) {
+                res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+                res.end('Not Found');
+                return;
+            }
+            headers['Content-Type'] = MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream';
+            res.writeHead(200, headers);
+            res.end(buf);
         });
-        res.end(buf);
     });
 }
 
@@ -194,7 +212,7 @@ const server = http.createServer(function (req, res) {
         return handler(req, res, ctx);
     }
 
-    serveStatic(pathname, res);
+    serveStatic(pathname, req, res);
 });
 
 sse.startHeartbeat();
