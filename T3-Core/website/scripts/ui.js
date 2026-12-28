@@ -49,7 +49,6 @@ export function applyCommunity(cfg) {
     portal = Object.assign({}, PORTAL_DEFAULTS, cfg.portal || {});
 
     document.getElementById('communityName').textContent = community.name || '';
-    document.getElementById('communityTagline').textContent = community.tagline || '';
     document.title = community.name ? community.name + ' CAD' : 'T3 CAD';
 
     // 服务器图标：由 config 的 community.logo 指定，空则隐藏

@@ -4,7 +4,6 @@
     "syncToken": "t3-local-dev-token",
     "community": {
         "name": "San Diego",
-        "tagline": "T3 CAD Community",
         "logo": "/media/images/server-logo.webp"
     },
     "discordUrl": "#",

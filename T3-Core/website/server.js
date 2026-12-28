@@ -136,7 +136,7 @@ const ctx = {
     // 合并管理员提交的局部修改：只接受白名单字段，写回 website.json 立即生效
     saveConfig(patch) {
         if (patch.community && typeof patch.community === 'object') {
-            config.community = Object.assign({}, config.community, pick(patch.community, ['name', 'tagline', 'logo']));
+            config.community = Object.assign({}, config.community, pick(patch.community, ['name', 'logo']));
         }
         if (typeof patch.discordUrl === 'string') {
             config.discordUrl = patch.discordUrl;

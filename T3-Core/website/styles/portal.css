@@ -5,36 +5,10 @@
     min-height: calc(100vh - 56px);
 }
 
-/* 页头：居中刊头，细字距小标 + 展示字体大标题 */
+/* 页头：居中刊头，展示字体大标题 */
 .board-head {
-    padding: 28px 32px 0;
+    padding: 36px 32px 0;
     text-align: center;
-}
-
-.board-kicker {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    margin: 0 0 8px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: var(--text-3);
-}
-
-.board-kicker::before,
-.board-kicker::after {
-    content: '';
-    width: 24px;
-    height: 1px;
-    background: var(--hairline-strong);
-}
-
-.board-kicker:empty {
-    display: none;
 }
 
 .board-title {
