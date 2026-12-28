@@ -58,11 +58,12 @@ function matchRoute(method, pathname) {
     return null;
 }
 
-// 静态资源：/ → 页面目录，/styles、/scripts、/media 各自映射到同名文件夹
+// 静态资源：/ → 页面目录，/styles、/scripts、/loader、/media 各自映射到同名文件夹
 const STATIC_DIRS = {
     '/pages/':   path.join(BASE_DIR, 'pages'),
     '/styles/':  path.join(BASE_DIR, 'styles'),
     '/scripts/': path.join(BASE_DIR, 'scripts'),
+    '/loader/':  path.join(BASE_DIR, 'loader'),
     '/media/':   path.join(BASE_DIR, 'media')
 };
 

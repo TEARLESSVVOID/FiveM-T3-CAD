@@ -1,0 +1,85 @@
+/* 加载屏幕模块样式：独立于门户样式，仅作用于加载层自身 */
+
+/* 核心首帧裁剪：核心 UI 就位前隐藏卡片人物与玩家名单（图片属第二阶段资源） */
+.booting .dept-art img {
+    visibility: hidden;
+}
+
+.booting .status-roster {
+    visibility: hidden;
+}
+
+/* 加载层：盖住整屏，淡出后自动移除 */
+.loader-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    background: #101114;
+    background-image: linear-gradient(rgba(16, 17, 20, 0.45), rgba(16, 17, 20, 0.45)), url("/media/images/portal-bg.webp");
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+    opacity: 1;
+    transition: opacity 0.55s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+
+.loader-screen.is-done {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* 中心徽记：复用服务器图标，脉冲呼吸 */
+.loader-emblem {
+    width: 64px;
+    height: 64px;
+    border-radius: 14px;
+    object-fit: contain;
+    animation: loader-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes loader-pulse {
+    0%, 100% { opacity: 0.55; transform: scale(0.96); }
+    50%      { opacity: 1;    transform: scale(1); }
+}
+
+/* 标题字 */
+.loader-word {
+    font-family: "Barlow Condensed", sans-serif;
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #e4e6ea;
+    line-height: 1;
+}
+
+/* 进度条：细线轨道 + 指示光标，宽度由脚本写入 */
+.loader-track {
+    width: 220px;
+    height: 2px;
+    border-radius: 1px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+}
+
+.loader-fill {
+    width: 0%;
+    height: 100%;
+    border-radius: 1px;
+    background: #e2a33d;
+    transition: width 0.3s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+
+/* 阶段小字：mono，与底栏状态条同一语言 */
+.loader-stage {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: #9ba1ab;
+    min-height: 1em;
+}
