@@ -15,7 +15,7 @@ No framework. No dependencies. Drop it in, start it, and notify.
 
 ---
 
-![T3 Notice — notification preview](preview/preview-all.png)
+![T3 Notice — notification preview](../docs/preview/notice-all.png)
 
 ## Overview
 
@@ -47,15 +47,15 @@ T3 Notice is a lightweight UI resource that renders clean, GTA-native notificati
 
 | Success | Info |
 | --- | --- |
-| ![Success](preview/preview-success.png) | ![Info](preview/preview-info.png) |
+| ![Success](../docs/preview/notice-success.png) | ![Info](../docs/preview/notice-info.png) |
 
 | Warning | Error |
 | --- | --- |
-| ![Warning](preview/preview-warning.png) | ![Error](preview/preview-error.png) |
+| ![Warning](../docs/preview/notice-warning.png) | ![Error](../docs/preview/notice-error.png) |
 
 | Alert | Notification |
 | --- | --- |
-| ![Alert](preview/preview-alert.png) | ![Notification](preview/preview-notification.png) |
+| ![Alert](../docs/preview/notice-alert.png) | ![Notification](../docs/preview/notice-notification.png) |
 
 ## Installation
 
@@ -130,7 +130,7 @@ T3-Notice/
 │   ├── noty.css          # Layouts
 │   ├── themes.css        # GTA theme & animations
 │   └── jquery.js         # DOM helper
-└── preview/              # Screenshots
+└── (screenshots live in ../docs/preview)
 ```
 
 ## License
