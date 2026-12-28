@@ -1,27 +1,23 @@
-import { renderCards, updateBadges } from './cards.js';
+import { renderCards } from './cards.js';
 import { fetchConfig, fetchState, connectEvents } from './api.js';
-import { applyCommunity, applyState, setSyncState } from './ui.js';
-import { initRoster } from './carousel.js';
+import { applyCommunity, applyState, setSyncState, startSyncWatchdog } from './ui.js';
+import { initLoop } from './looping.js';
 
 renderCards();
-initRoster();
+initLoop();
+startSyncWatchdog();
 
 fetchConfig().then(applyCommunity).catch(function () {});
 
 // 首屏兜底：SSE 首包未到前先拉一次当前状态
-fetchState().then(function (state) {
-    applyState(state);
-    updateBadges(state);
-}).catch(function () {});
+fetchState().then(applyState).catch(function () {});
 
 connectEvents({
     onOpen() {
         setSyncState('sync');
     },
     onState(state) {
-        setSyncState('live');
         applyState(state);
-        updateBadges(state);
     },
     onError() {
         setSyncState('lost');

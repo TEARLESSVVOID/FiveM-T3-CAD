@@ -14,35 +14,6 @@
     gap: 12px;
 }
 
-.back {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    border: none;
-    border-radius: 7px;
-    background: transparent;
-    color: var(--text-3);
-    cursor: pointer;
-    transition: color 0.15s var(--ease), background-color 0.15s var(--ease);
-}
-
-.back:hover {
-    color: var(--text-1);
-    background: var(--surface-2);
-}
-
-.back svg {
-    width: 14px;
-    height: 14px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
 .brand {
     display: inline-flex;
     align-items: baseline;
@@ -90,8 +61,15 @@
 
 .sync-state.on .sync-dot {
     background: var(--accent);
+    animation: dot-pulse 2.4s var(--ease) infinite;
 }
 
 .sync-state.on {
     color: var(--text-2);
+}
+
+@keyframes dot-pulse {
+    0% { box-shadow: 0 0 0 0 rgba(226, 163, 61, 0.40); }
+    70% { box-shadow: 0 0 0 6px rgba(226, 163, 61, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(226, 163, 61, 0); }
 }
