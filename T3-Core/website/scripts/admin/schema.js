@@ -124,3 +124,13 @@ export function findPanel(panelId) {
     }
     return null;
 }
+
+export function findRow(sectionId, rowId) {
+    const section = SECTIONS.find(function (s) { return s.id === sectionId; });
+    if (!section) { return null; }
+    for (let g = 0; g < section.groups.length; g++) {
+        const row = section.groups[g].rows.find(function (r) { return r.id === rowId; });
+        if (row) { return row; }
+    }
+    return null;
+}

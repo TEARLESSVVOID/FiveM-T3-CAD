@@ -12,7 +12,7 @@
             "salt": "b64807ac9b0b4a9e203519ce324a849f",
             "disabled": false,
             "createdAt": 1798485249951,
-            "lastLogin": 1798485270730
+            "lastLogin": 1798485608485
         }
     ],
     "keys": [],
@@ -331,6 +331,27 @@
         "tokens": 0
     },
     "logs": [
+        {
+            "id": "log_5c3b0c26",
+            "time": 1798485608485,
+            "actor": "admin",
+            "action": "account.login",
+            "detail": "Signed in to admin"
+        },
+        {
+            "id": "log_0c47ce0a",
+            "time": 1798485606519,
+            "actor": "admin",
+            "action": "account.login",
+            "detail": "Signed in to admin"
+        },
+        {
+            "id": "log_48e6f063",
+            "time": 1798485567935,
+            "actor": "admin",
+            "action": "account.login",
+            "detail": "Signed in to admin"
+        },
         {
             "id": "log_4c5602b1",
             "time": 1798485270731,

@@ -1,6 +1,6 @@
 // 管理后台入口：登录会话、路由（?section=&panel=）、侧栏导航与实时同步
 import { api } from './api.js';
-import { SECTIONS, findSection } from './schema.js';
+import { SECTIONS, findSection, findPanel, findRow } from './schema.js';
 import { renderAdminPanel } from './panels.js';
 import { iconSvg } from './icons.js';
 import { el, confirmDialog } from './controls.js';
@@ -61,7 +61,18 @@ function updateBranding() {
     }
     logo.onerror = function () { logo.classList.add('is-hidden'); };
     $('brandWord').textContent = 'T3 CAD';
-    document.title = (cfg.community && cfg.community.name ? cfg.community.name + ' — ' : '') + 'Admin — T3 CAD';
+    updateTitle();
+}
+
+function updateTitle() {
+    const cfg = state.data && state.data.config;
+    const community = cfg && cfg.community && cfg.community.name ? cfg.community.name + ' — ' : '';
+    let label = findSection(state.section).label;
+    if (state.panel) {
+        const match = findPanel(state.panel);
+        if (match) { label = match.row.title; }
+    }
+    document.title = label + ' — ' + community + 'Admin — T3 CAD';
 }
 
 function renderAccount() {
@@ -77,13 +88,13 @@ function renderSidebar() {
     const nav = $('sideNav');
     nav.innerHTML = '';
     SECTIONS.forEach(function (section) {
-        const item = el('button', 'side-item' + (state.section === section.id ? ' is-active' : ''));
-        item.type = 'button';
+        const active = state.section === section.id;
+        const item = el('a', 'side-item' + (active ? ' is-active' : ''));
+        item.href = routeUrl(section.id, null);
+        item.dataset.route = '';
+        item.dataset.section = section.id;
+        if (active) { item.setAttribute('aria-current', 'page'); }
         item.innerHTML = iconSvg(section.icon, 17) + '<span>' + section.label + '</span>';
-        item.addEventListener('click', function () {
-            closeSidebar();
-            navigate(section.id, null);
-        });
         nav.appendChild(item);
     });
 
@@ -105,24 +116,75 @@ function renderSidebar() {
     foot.appendChild(community);
 }
 
-function readRoute() {
-    const params = new URLSearchParams(location.search);
-    const section = findSection(params.get('section') || 'access');
-    state.section = section.id;
-    state.panel = params.get('panel') || null;
-}
-
-function navigate(sectionId, panelId, replace) {
+function routeUrl(sectionId, panelId) {
     const params = new URLSearchParams();
     params.set('section', sectionId);
     if (panelId) { params.set('panel', panelId); }
-    const url = '/admin?' + params.toString();
-    if (replace) { history.replaceState({}, '', url); }
-    else { history.pushState({}, '', url); }
-    state.section = sectionId;
-    state.panel = panelId;
+    return '/admin?' + params.toString();
+}
+
+// 解析地址栏，返回规范化后的路由（面板所属分区优先，未知值回退到默认列表）
+function parseRoute() {
+    const params = new URLSearchParams(location.search);
+    const rawSection = params.get('section');
+    const rawPanel = params.get('panel');
+    let section = rawSection ? SECTIONS.find(function (s) { return s.id === rawSection; }) : null;
+    let panel = null;
+    if (rawPanel) {
+        const match = findPanel(rawPanel);
+        if (match) {
+            section = match.section;
+            panel = rawPanel;
+        }
+    }
+    if (!section) { section = SECTIONS[0]; }
+    if (panel && !findRow(section.id, panel)) { panel = null; }
+    return { section: section.id, panel: panel };
+}
+
+function readRoute() {
+    const route = parseRoute();
+    state.section = route.section;
+    state.panel = route.panel;
+    return route;
+}
+
+function syncUrl(replace) {
+    const url = routeUrl(state.section, state.panel);
+    const current = location.pathname + location.search;
+    if (current === url) { return; }
+    const payload = { section: state.section, panel: state.panel };
+    if (replace) { history.replaceState(payload, '', url); }
+    else { history.pushState(payload, '', url); }
+}
+
+function navigate(sectionId, panelId, replace) {
+    const section = findSection(sectionId);
+    const panel = panelId && findRow(section.id, panelId) ? panelId : null;
+    state.section = section.id;
+    state.panel = panel;
+    syncUrl(replace);
     renderSidebar();
     renderMain();
+}
+
+async function confirmLeave() {
+    if (!state.panelDirty) { return true; }
+    return confirmDialog({
+        title: 'Discard unsaved changes?',
+        desc: 'Changes on this panel have not been saved. Leaving now will discard them.',
+        confirmLabel: 'Discard changes',
+        danger: true
+    });
+}
+
+async function go(sectionId, panelId) {
+    const section = findSection(sectionId);
+    const panel = panelId && findRow(section.id, panelId) ? panelId : null;
+    if (section.id === state.section && panel === state.panel) { closeSidebar(); return; }
+    if (!(await confirmLeave())) { return; }
+    state.panelDirty = false;
+    navigate(section.id, panel);
 }
 
 function renderMain() {
@@ -133,11 +195,13 @@ function renderMain() {
     if (state.panel) {
         if (!renderAdminPanel(state.panel, main, buildCtx())) {
             state.panel = null;
+            syncUrl(true);
             renderSection(main, section);
         }
     } else {
         renderSection(main, section);
     }
+    updateTitle();
     main.scrollTop = 0;
 }
 
@@ -152,14 +216,16 @@ function renderSection(main, section) {
         g.appendChild(el('h2', 'group-label', group.label));
         const rows = el('div', 'rows');
         group.rows.forEach(function (row) {
-            const b = el('button', 'row' + (row.danger ? ' is-danger' : ''));
-            b.type = 'button';
+            const b = el('a', 'row' + (row.danger ? ' is-danger' : ''));
+            b.href = routeUrl(section.id, row.id);
+            b.dataset.route = '';
+            b.dataset.section = section.id;
+            b.dataset.panel = row.id;
             b.innerHTML = ''
                 + '<span class="row-icon">' + iconSvg(row.icon, 18) + '</span>'
                 + '<span class="row-text"><span class="row-title">' + row.title + '</span>'
                 + '<span class="row-desc">' + row.desc + '</span></span>'
                 + '<span class="row-arrow">' + iconSvg('chevron-right', 17) + '</span>';
-            b.addEventListener('click', function () { navigate(section.id, row.id); });
             rows.appendChild(b);
         });
         g.appendChild(rows);
@@ -179,8 +245,8 @@ function buildCtx() {
         toast: toast,
         confirm: confirmDialog,
         request: request,
-        goList() { navigate(state.section, null); },
-        goTo(section, panel) { navigate(section, panel); },
+        goList() { return go(state.section, null); },
+        goTo(section, panel) { return go(section, panel); },
         applyConfig(cfg) {
             state.data.config = cfg;
             state.ignoreConfigUntil = Date.now() + 900;
@@ -199,6 +265,8 @@ function buildCtx() {
             closeEvents();
             state.account = null;
             state.data = null;
+            state.panelDirty = false;
+            history.replaceState({}, '', '/admin');
             await initLoginBranding();
             showLogin('The community was reset. Sign in with the default account.');
         }
@@ -268,9 +336,10 @@ async function onLoginSubmit(e) {
 function enterApp() {
     $('loginView').hidden = true;
     $('appView').hidden = false;
+    readRoute();
+    syncUrl(true);
     updateBranding();
     renderAccount();
-    readRoute();
     renderSidebar();
     startEvents();
     renderMain();
@@ -338,14 +407,37 @@ function wireStatic() {
         closeEvents();
         state.account = null;
         state.data = null;
+        state.panelDirty = false;
+        state.panel = null;
         $('accountDrop').hidden = true;
+        history.replaceState({}, '', '/admin');
         await initLoginBranding();
         showLogin();
     });
 
-    window.addEventListener('popstate', function () {
+    // 所有带 data-route 的链接（侧栏、分区行）走无刷新跳转；中键/修饰键保留新标签页打开
+    document.addEventListener('click', function (e) {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { return; }
+        const link = e.target.closest('a[data-route]');
+        if (!link) { return; }
+        e.preventDefault();
+        closeSidebar();
+        go(link.dataset.section, link.dataset.panel || null);
+    });
+
+    window.addEventListener('popstate', async function () {
         if (!state.account) { return; }
+        const prevUrl = routeUrl(state.section, state.panel);
+        if (state.panelDirty) {
+            const ok = await confirmLeave();
+            if (!ok) {
+                history.pushState({ section: state.section, panel: state.panel }, '', prevUrl);
+                return;
+            }
+        }
+        state.panelDirty = false;
         readRoute();
+        syncUrl(true);
         renderSidebar();
         renderMain();
     });
