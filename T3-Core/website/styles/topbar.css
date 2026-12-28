@@ -23,10 +23,10 @@
 /* 服务器图标位：由 config.community.logo 提供，后期可在管理员页面替换 */
 .brand-logo {
     display: block;
-    width: 28px;
-    height: 28px;
+    width: 32px;
+    height: 32px;
     border-radius: 8px;
-    object-fit: cover;
+    object-fit: contain;
     background: var(--surface-2);
 }
 
