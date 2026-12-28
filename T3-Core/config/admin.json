@@ -12,7 +12,7 @@
             "salt": "b64807ac9b0b4a9e203519ce324a849f",
             "disabled": false,
             "createdAt": 1798485249951,
-            "lastLogin": 1798487860361
+            "lastLogin": 1798489573180
         }
     ],
     "keys": [],
@@ -332,6 +332,13 @@
     },
     "logs": [
         {
+            "id": "log_19f37736",
+            "time": 1798489573180,
+            "actor": "admin",
+            "action": "account.login",
+            "detail": "Signed in to admin"
+        },
+        {
             "id": "log_c1db2ae4",
             "time": 1798487860361,
             "actor": "admin",
@@ -519,6 +526,23 @@
             "actor": "system",
             "action": "community.create",
             "detail": "Community initialized"
+        }
+    ],
+    "discord": {
+        "webhookUrl": "",
+        "alerts": {
+            "call": true,
+            "unit": true,
+            "record": false,
+            "audit": false
+        }
+    },
+    "servers": [
+        {
+            "id": "srv_41f873d0",
+            "name": "Main server",
+            "connectUrl": "",
+            "enabled": true
         }
     ]
 }

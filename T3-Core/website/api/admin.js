@@ -108,13 +108,74 @@ module.exports = [{
             unitIdentifiers: 'access', unitGroups: 'access', limits: 'access',
             unitStatuses: 'customization', callTypes: 'customization', quickLinks: 'customization',
             automations: 'customization', sounds: 'customization', soundboard: 'customization', quickIntel: 'customization',
-            tenCodes: 'records', penalCodes: 'records', addresses: 'records', searchTypes: 'records', recordTemplates: 'records'
+            tenCodes: 'records', penalCodes: 'records', addresses: 'records', searchTypes: 'records', recordTemplates: 'records',
+            discord: 'integrations', servers: 'integrations'
         };
 
+        if (action === 'integration/info' && method === 'GET') {
+            if (!allow('integrations')) { return denied('integrations'); }
+            return json(res, 200, {
+                endpoint: 'http://' + (req.headers.host || 'localhost:' + (ctx.config.port || 3000)),
+                syncToken: ctx.config.syncToken || '',
+                resourceName: 'T3-Core',
+                rosterFile: 'integrations/roster.lua',
+                routes: [
+                    { method: 'GET', path: '/api/config', desc: 'Public community configuration' },
+                    { method: 'GET', path: '/api/events', desc: 'Server-sent live updates' },
+                    { method: 'POST', path: '/api/state', desc: 'Push unit roster and duty state (requires token)' }
+                ]
+            });
+        }
+
+        if (action === 'integration/regenerate' && method === 'POST') {
+            if (!allow('integrations')) { return denied('integrations'); }
+            const token = ctx.regenerateSyncToken();
+            admin.log(actor, 'integration.regenerate', 'Regenerated FiveM sync token');
+            return json(res, 200, { ok: true, syncToken: token });
+        }
+
+        if (action === 'discord/test' && method === 'POST') {
+            if (!allow('integrations')) { return denied('integrations'); }
+            return readJson(req).then(function (body) {
+                const url = String((body && body.webhookUrl) || '').trim();
+                if (!/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//i.test(url)) {
+                    return json(res, 400, { error: 'Enter a valid Discord webhook URL first' });
+                }
+                if (typeof fetch !== 'function') { return json(res, 500, { error: 'This Node runtime does not support outbound webhooks' }); }
+                return fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content: 'T3 CAD test notification — ' + (ctx.config.community && ctx.config.community.name || 'community') }),
+                    signal: AbortSignal.timeout(8000)
+                }).then(function (r) {
+                    if (!r.ok) { return json(res, 502, { error: 'Discord returned HTTP ' + r.status }); }
+                    admin.log(actor, 'discord.test', 'Sent Discord test notification');
+                    return json(res, 200, { ok: true });
+                }).catch(function (err) {
+                    return json(res, 502, { error: 'Webhook request failed: ' + (err && err.message ? err.message : 'network error') });
+                });
+            });
+        }
+
         if (action === 'data' && method === 'GET') {
+            // 非 owner 只下发其可见分区对应的数据，避免越权读取密钥、账号或日志
+            const full = admin.publicData();
+            let visible = full;
+            if (!isOwner) {
+                visible = {
+                    ownerId: full.ownerId,
+                    accounts: allow('access') ? full.accounts : [],
+                    keys: (allow('access') || allow('integrations')) ? full.keys : [],
+                    ai: allow('system') ? full.ai : { enabled: false, requests: 0, tokens: 0 },
+                    logs: allow('system') ? full.logs : []
+                };
+                Object.keys(COLLECTION_SECTIONS).forEach(function (name) {
+                    if (allow(COLLECTION_SECTIONS[name]) && full[name] !== undefined) { visible[name] = full[name]; }
+                });
+            }
             return json(res, 200, {
                 config: ctx.editableConfig(),
-                admin: admin.publicData()
+                admin: visible
             });
         }
 
@@ -123,7 +184,7 @@ module.exports = [{
                 if (!body || typeof body !== 'object') { return json(res, 400, { error: 'Bad request' }); }
                 const needs = [];
                 if (body.departments !== undefined) { needs.push('access'); }
-                ['community', 'theme', 'portal', 'discordUrl', 'connectUrl'].forEach(function (key) {
+                ['community', 'theme', 'portal', 'discordUrl', 'connectUrl', 'geo'].forEach(function (key) {
                     if (body[key] !== undefined) { needs.push('customization'); }
                 });
                 if (!needs.length) { needs.push('customization'); }
@@ -187,7 +248,7 @@ module.exports = [{
         }
 
         if (action === 'key/create' && method === 'POST') {
-            if (!allow('access')) { return denied('access'); }
+            if (!allow('access') && !allow('integrations')) { return denied('access'); }
             return readJson(req).then(function (body) {
                 const result = admin.createKey(body || {}, actor);
                 if (result.error) { return json(res, 400, result); }
@@ -196,7 +257,7 @@ module.exports = [{
         }
 
         if (action === 'key/delete' && method === 'POST') {
-            if (!allow('access')) { return denied('access'); }
+            if (!allow('access') && !allow('integrations')) { return denied('access'); }
             return readJson(req).then(function (body) {
                 if (!body || !body.id) { return json(res, 400, { error: 'Bad request' }); }
                 const result = admin.deleteKey(body.id, actor);

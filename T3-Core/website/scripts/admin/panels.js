@@ -275,7 +275,24 @@ function stylePanel(ctx) {
     const p = frame(ctx, { title: 'Style', desc: 'Accent color, typography and interface tone.', icon: 'palette' }, {
         onSave: async function () {
             const data = readForm(p.body);
-            await saveConfig(ctx, { theme: { accent: data.accent, displayFont: data.displayFont } });
+            await saveConfig(ctx, {
+                theme: { accent: data.accent, displayFont: data.displayFont },
+                geo: {
+                    timezone: data.geo_timezone,
+                    callIdFormat: data.geo_callIdFormat,
+                    emergencyNumber: data.geo_emergencyNumber,
+                    tenCodeName: data.geo_tenCodeName,
+                    boloName: data.geo_boloName,
+                    terms: {
+                        penalName: data.term_penalName,
+                        chargeName: data.term_chargeName,
+                        bailTypeName: data.term_bailTypeName,
+                        bailAmountName: data.term_bailAmountName,
+                        jailTimeName: data.term_jailTimeName,
+                        currency: data.term_currency
+                    }
+                }
+            });
         }
     });
     p.body.appendChild(card(
@@ -315,6 +332,40 @@ function stylePanel(ctx) {
     }
     p.body.addEventListener('input', refreshPreview);
     refreshPreview();
+
+    // 地理与术语设置：与公开配置同步，供门户、记录与日志使用
+    const geo = ctx.config.geo || {};
+    const terms = geo.terms || {};
+    const geoCard = card(cardTitle('Regional & terminology'));
+    geoCard.appendChild(grid2(
+        field('Timezone', select('geo_timezone', geo.timezone || 'UTC', [
+            { value: 'UTC', label: 'UTC' },
+            { value: 'America/New_York', label: 'Eastern — America/New_York' },
+            { value: 'America/Chicago', label: 'Central — America/Chicago' },
+            { value: 'America/Denver', label: 'Mountain — America/Denver' },
+            { value: 'America/Los_Angeles', label: 'Pacific — America/Los_Angeles' },
+            { value: 'Europe/London', label: 'Europe/London' },
+            { value: 'Europe/Berlin', label: 'Europe/Berlin' },
+            { value: 'Asia/Shanghai', label: 'Asia/Shanghai' },
+            { value: 'Australia/Sydney', label: 'Australia/Sydney' }
+        ]), 'Used for log timestamps and call numbering.'),
+        field('Emergency number', input({ name: 'geo_emergencyNumber', value: geo.emergencyNumber || '911', placeholder: '911' }))
+    ));
+    geoCard.appendChild(grid2(
+        field('Call ID format', input({ name: 'geo_callIdFormat', value: geo.callIdFormat || '', placeholder: '{YEAR2}{MONTH}{DAY}{ID}' }), 'Tokens: {YEAR2} {YEAR4} {MONTH} {DAY} {ID}. Example output: 2612290007.'),
+        field('10-Code name', input({ name: 'geo_tenCodeName', value: geo.tenCodeName || '10-Code', placeholder: '10-Code' }))
+    ));
+    geoCard.appendChild(field('BOLO name', input({ name: 'geo_boloName', value: geo.boloName || 'BOLO', placeholder: 'BOLO' })));
+    geoCard.appendChild(el('span', 'field-label', 'Legal & financial terms'));
+    geoCard.appendChild(grid2(
+        field('Code book name', input({ name: 'term_penalName', value: terms.penalName || 'Penal Codes', placeholder: 'Penal Codes' })),
+        field('Charge type name', input({ name: 'term_chargeName', value: terms.chargeName || 'Charges', placeholder: 'Charges' })),
+        field('Bail type name', input({ name: 'term_bailTypeName', value: terms.bailTypeName || 'Bail Type', placeholder: 'Bail Type' })),
+        field('Bail amount name', input({ name: 'term_bailAmountName', value: terms.bailAmountName || 'Bail Amount', placeholder: 'Bail Amount' })),
+        field('Jail time name', input({ name: 'term_jailTimeName', value: terms.jailTimeName || 'Jail Time', placeholder: 'Jail Time' })),
+        field('Currency symbol', input({ name: 'term_currency', value: terms.currency || '$', placeholder: '$' }))
+    ));
+    p.body.appendChild(geoCard);
     return p.root;
 }
 
@@ -1518,7 +1569,298 @@ function deletePanel(ctx) {
     return p.root;
 }
 
+// ============ Integrations ============
+
+function fiveMPanel(ctx) {
+    const p = frame(ctx, { title: 'Manage FiveM integration', desc: 'Connect the FiveM resource and push live unit state.', icon: 'cpu' }, { readOnly: true });
+    p.body.appendChild(card(hint('T3-Core runs the portal inside the FiveM resource: website/server.js starts with the resource and integrations/roster.lua pushes on-duty units, department membership and server status to /api/state automatically.')));
+
+    const infoCard = card(cardTitle('Connection'));
+    const endpointCode = el('code', 'key-code', 'Loading...');
+    const tokenCode = el('code', 'key-code', '••••••••••••');
+    const endpointRow = el('div', 'key-code-row');
+    endpointRow.appendChild(el('span', 'kv-label', 'Portal endpoint'));
+    endpointRow.appendChild(endpointCode);
+    const tokenRow = el('div', 'key-code-row');
+    tokenRow.appendChild(el('span', 'kv-label', 'Sync token'));
+    tokenRow.appendChild(tokenCode);
+    const copyEndpoint = btn('Copy', 'btn-ghost btn-sm', 'copy');
+    copyEndpoint.addEventListener('click', function () {
+        if (navigator.clipboard && endpointCode.textContent && endpointCode.textContent !== 'Loading...') {
+            navigator.clipboard.writeText(endpointCode.textContent).then(function () { ctx.toast('Endpoint copied'); });
+        }
+    });
+    endpointRow.appendChild(copyEndpoint);
+    const copyToken = btn('Copy', 'btn-ghost btn-sm', 'copy');
+    copyToken.addEventListener('click', function () {
+        if (navigator.clipboard && tokenCode.textContent && tokenCode.textContent.indexOf('•') < 0) {
+            navigator.clipboard.writeText(tokenCode.textContent).then(function () { ctx.toast('Sync token copied'); });
+        }
+    });
+    tokenRow.appendChild(copyToken);
+    const regen = btn('Regenerate token', 'btn-ghost btn-sm', 'swap');
+    regen.addEventListener('click', async function () {
+        const ok = await confirmDialog({
+            title: 'Regenerate sync token?',
+            desc: 'The FiveM resource reads config/website.json on every push, so it switches to the new token automatically. Any external script using the old token will stop working.',
+            confirmLabel: 'Regenerate',
+            danger: true
+        });
+        if (!ok) { return; }
+        try {
+            const res = await ctx.request('integration/regenerate', {});
+            tokenCode.textContent = res.syncToken;
+            ctx.toast('Sync token regenerated');
+        } catch (err) { ctx.toast(err.message, 'error'); }
+    });
+    tokenRow.appendChild(regen);
+    infoCard.appendChild(endpointRow);
+    infoCard.appendChild(tokenRow);
+    infoCard.appendChild(hint('The resource reads this token from config/website.json, so regenerating takes effect on the next push without editing Lua.'));
+    p.body.appendChild(infoCard);
+
+    const routesCard = card(cardTitle('API routes'));
+    const routes = [
+        ['GET', '/api/config', 'Public community configuration, theme and departments'],
+        ['GET', '/api/events', 'Server-sent events for live roster and config updates'],
+        ['POST', '/api/state', 'Push unit roster and duty state (x-t3-token header)']
+    ];
+    routes.forEach(function (r) {
+        const row = el('div', 'key-code-row');
+        row.appendChild(el('span', 'role-badge', r[0]));
+        row.appendChild(el('code', 'key-code', r[1]));
+        row.appendChild(el('span', 'field-hint', r[2]));
+        routesCard.appendChild(row);
+    });
+    p.body.appendChild(routesCard);
+
+    const steps = card(cardTitle('Setup checklist'));
+    [
+        'Ensure the T3-Core resource is started in server.cfg (ensure T3-Core).',
+        'Open config/website.json and confirm host/port match your server network settings.',
+        'In game run /dept <department id> to assign yourself, then /dept leave to go off duty.',
+        'Watch units appear on the portal and department pages in real time.'
+    ].forEach(function (line, i) {
+        const row = el('div', 'kv-row');
+        row.appendChild(el('span', 'role-badge', String(i + 1)));
+        row.appendChild(el('span', 'field-hint', line));
+        steps.appendChild(row);
+    });
+    p.body.appendChild(steps);
+
+    fetch('/api/admin/integration/info', { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (info) {
+            if (info) {
+                endpointCode.textContent = info.endpoint || location.origin;
+                tokenCode.textContent = info.syncToken || 'Not set';
+            } else {
+                endpointCode.textContent = location.origin;
+                tokenCode.textContent = 'Unavailable';
+            }
+        })
+        .catch(function () { endpointCode.textContent = location.origin; tokenCode.textContent = 'Unavailable'; });
+    return p.root;
+}
+
+function dataSyncPanel(ctx) {
+    const p = frame(ctx, { title: 'Database sync', desc: 'Storage overview and settings backup snapshot.', icon: 'layers' }, { readOnly: true });
+    p.body.appendChild(card(hint('T3-Core is dependency-light and file-based: website settings live in config/website.json and admin data in config/admin.json. No external database is required. Download a JSON snapshot of your community settings and datasets to move or back them up.')));
+
+    const stats = el('div', 'stat-grid');
+    function stat(label, value, note) {
+        const s = el('div', 'stat');
+        s.appendChild(el('span', 'stat-label', label));
+        s.appendChild(el('strong', 'stat-value', String(value)));
+        if (note) { s.appendChild(el('span', 'stat-note', note)); }
+        stats.appendChild(s);
+    }
+    stat('Accounts', (ctx.admin.accounts || []).length, 'config/admin.json');
+    stat('Departments', (ctx.config.departments || []).length, 'config/website.json');
+    stat('Record templates', (ctx.admin.recordTemplates || []).length, 'admin.json');
+    stat('Penal codes', (ctx.admin.penalCodes || []).length, 'admin.json');
+    stat('10-Codes', (ctx.admin.tenCodes || []).length, 'admin.json');
+    stat('Log entries', (ctx.admin.logs || []).length, 'audit trail');
+    p.body.appendChild(stats);
+
+    const backup = card(cardTitle('Settings backup'));
+    const snapshot = {
+        type: 't3-cad-settings',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        community: ctx.config.community || {},
+        config: {
+            discordUrl: ctx.config.discordUrl,
+            theme: ctx.config.theme,
+            departments: ctx.config.departments,
+            portal: ctx.config.portal,
+            geo: ctx.config.geo
+        },
+        collections: {}
+    };
+    ['unitIdentifiers', 'unitGroups', 'limits', 'unitStatuses', 'callTypes', 'quickLinks', 'automations', 'sounds', 'soundboard', 'quickIntel', 'tenCodes', 'penalCodes', 'addresses', 'searchTypes', 'recordTemplates', 'discord', 'servers'].forEach(function (name) {
+        snapshot.collections[name] = ctx.admin[name];
+    });
+    const exportBtn = btn('Export settings JSON', 'btn-primary', 'copy');
+    exportBtn.addEventListener('click', function () {
+        downloadJson('t3-cad-settings-' + new Date().toISOString().slice(0, 10) + '.json', snapshot);
+        ctx.toast('Settings snapshot exported');
+    });
+    backup.appendChild(el('p', 'field-hint', 'Includes theme, departments, portal copy and every dataset (records, codes, departments, servers, notification settings). Accounts, password hashes and API keys are intentionally excluded.'));
+    const backupActions = el('div', 'card-actions');
+    backupActions.appendChild(exportBtn);
+    backup.appendChild(backupActions);
+    p.body.appendChild(backup);
+    return p.root;
+}
+
+function discordPanel(ctx) {
+    const cur = ctx.admin.discord || { webhookUrl: '', alerts: { call: true, unit: true, record: false, audit: false } };
+    const p = frame(ctx, { title: 'Discord integration', desc: 'Webhook alerts, invite link and role sync notes.', icon: 'message' }, {
+        onSave: async function () {
+            const webhookUrl = p.body.querySelector('input[data-name="webhookUrl"]').value.trim();
+            const alerts = {
+                call: p.body.querySelector('input[data-name="alert_call"]').checked,
+                unit: p.body.querySelector('input[data-name="alert_unit"]').checked,
+                record: p.body.querySelector('input[data-name="alert_record"]').checked,
+                audit: p.body.querySelector('input[data-name="alert_audit"]').checked
+            };
+            const res = await ctx.request('collection', { name: 'discord', items: { webhookUrl: webhookUrl, alerts: alerts } });
+            ctx.applyCollection('discord', res.value);
+            ctx.toast('Saved');
+        }
+    });
+    p.body.appendChild(card(hint('Send CAD alerts to a Discord channel through an incoming webhook. Create one in Discord under Channel settings → Integrations → Webhooks and paste the URL below.')));
+    const c = card(cardTitle('Webhook'));
+    c.appendChild(field('Discord webhook URL', input({ name: 'webhookUrl', value: cur.webhookUrl || '', placeholder: 'https://discord.com/api/webhooks/...' }), 'Only https://discord.com/api/webhooks/... URLs are accepted.'));
+    const alertGrid = el('div', 'perm-grid');
+    alertGrid.appendChild(check('alert_call', 'Dispatch calls', cur.alerts.call !== false));
+    alertGrid.appendChild(check('alert_unit', 'Unit status changes', cur.alerts.unit !== false));
+    alertGrid.appendChild(check('alert_record', 'New records', !!cur.alerts.record));
+    alertGrid.appendChild(check('alert_audit', 'Admin audit events', !!cur.alerts.audit));
+    c.appendChild(el('span', 'field-label', 'Send alerts for'));
+    c.appendChild(alertGrid);
+    const testBtn = btn('Send test message', 'btn-ghost btn-sm', 'play');
+    testBtn.addEventListener('click', async function () {
+        const webhookUrl = p.body.querySelector('input[data-name="webhookUrl"]').value.trim();
+        if (!webhookUrl) { ctx.toast('Enter a Discord webhook URL first', 'error'); return; }
+        testBtn.disabled = true;
+        try {
+            await ctx.request('discord/test', { webhookUrl: webhookUrl });
+            ctx.toast('Test message sent to Discord');
+        } catch (err) { ctx.toast(err.message, 'error'); }
+        testBtn.disabled = false;
+    });
+    const testRow = el('div', 'card-actions');
+    testRow.appendChild(testBtn);
+    c.appendChild(testRow);
+    p.body.appendChild(c);
+    const inviteCard = card(cardTitle('Community invite link'));
+    inviteCard.appendChild(el('p', 'field-hint', 'Current Discord invite used across the portal:'));
+    const linkRow = el('div', 'key-code-row');
+    linkRow.appendChild(el('code', 'key-code', ctx.config.discordUrl || 'Not set'));
+    inviteCard.appendChild(linkRow);
+    inviteCard.appendChild(hint('Change the invite URL in Customization → Custom login screen or Community information so the portal and Discord Rich invites stay in sync.'));
+    p.body.appendChild(inviteCard);
+    return p.root;
+}
+
+function webApiPanel(ctx) {
+    const p = frame(ctx, { title: 'Web API', desc: 'Manage tool keys connected to the CAD.', icon: 'key' }, { readOnly: true });
+    p.body.appendChild(card(hint('External tools authenticate with a permission key sent in the x-t3-token header. Keys can be created for a single integration and revoked at any time.')));
+
+    const docs = card(cardTitle('Endpoints'));
+    const origin = location.origin;
+    [
+        ['GET', origin + '/api/config', 'Read public configuration, theme and departments'],
+        ['GET', origin + '/api/events', 'Subscribe to SSE roster and config updates'],
+        ['POST', origin + '/api/state', 'Write unit roster and duty state (x-t3-token required)']
+    ].forEach(function (r) {
+        const row = el('div', 'key-code-row');
+        row.appendChild(el('span', 'role-badge', r[0]));
+        row.appendChild(el('code', 'key-code', r[1]));
+        row.appendChild(el('span', 'field-hint', r[2]));
+        docs.appendChild(row);
+    });
+    const sample = card();
+    sample.appendChild(el('pre', 'key-code api-sample', 'curl -X POST ' + origin + '/api/state \\\n  -H "Content-Type: application/json" \\\n  -H "x-t3-token: t3k_..." \\\n  -d \'{"units":[]}\''));
+    p.body.appendChild(docs);
+    p.body.appendChild(sample);
+
+    const create = card(cardTitle('Create API key'));
+    const labelIn = input({ name: 'label', placeholder: 'Dispatch tablet' });
+    const roleIn = select('role', 'integration', [
+        { value: 'integration', label: 'Integration — read and write state' },
+        { value: 'readonly', label: 'Read only' }
+    ]);
+    create.appendChild(grid2(field('Label', labelIn), field('Scope', roleIn)));
+    const createBtn = btn('Create key', 'btn-primary', 'plus');
+    createBtn.addEventListener('click', async function () {
+        try {
+            await ctx.request('key/create', { label: labelIn.value, role: roleIn.value });
+            ctx.toast('Key created');
+            await ctx.reload();
+        } catch (err) { ctx.toast(err.message, 'error'); }
+    });
+    create.appendChild(el('div', 'card-actions')).appendChild(createBtn);
+    p.body.appendChild(create);
+
+    const listBox = el('div', 'item-list');
+    if (!(ctx.admin.keys || []).length) { listBox.appendChild(el('div', 'empty-state', 'No API keys yet.')); }
+    (ctx.admin.keys || []).forEach(function (key) {
+        const c = el('div', 'card key-card');
+        const head = el('div', 'account-head');
+        head.appendChild(el('strong', 'account-username', key.label));
+        head.appendChild(el('span', 'role-badge', key.role));
+        const del = btn('Revoke', 'btn-danger btn-sm', 'trash');
+        del.addEventListener('click', async function () {
+            const ok = await confirmDialog({ title: 'Revoke key?', desc: 'Integrations using "' + key.label + '" will stop working immediately.', confirmLabel: 'Revoke key', danger: true });
+            if (!ok) { return; }
+            try { await ctx.request('key/delete', { id: key.id }); ctx.toast('Key revoked'); await ctx.reload(); }
+            catch (err) { ctx.toast(err.message, 'error'); }
+        });
+        head.appendChild(del);
+        c.appendChild(head);
+        const codeRow = el('div', 'key-code-row');
+        codeRow.appendChild(el('code', 'key-code', key.key));
+        const cp = btn('Copy', 'btn-ghost btn-sm', 'copy');
+        cp.addEventListener('click', function () {
+            if (navigator.clipboard) { navigator.clipboard.writeText(key.key).then(function () { ctx.toast('Key copied'); }); }
+        });
+        codeRow.appendChild(cp);
+        c.appendChild(codeRow);
+        c.appendChild(el('p', 'field-hint', 'Created ' + fmtTime(key.createdAt) + ' · Last used ' + fmtTime(key.lastUsed)));
+        listBox.appendChild(c);
+    });
+    p.body.appendChild(listBox);
+    return p.root;
+}
+
+function serversPanel(ctx) {
+    const p = frame(ctx, { title: 'Servers', desc: 'Game servers that can push units to the portal.', icon: 'layers' }, {
+        onSave: async function () { await saveCollection(ctx, 'servers', editor.read()); }
+    });
+    p.body.appendChild(card(hint('List the game servers that belong to this community. Each entry has a display name, an optional connect URL and an enabled switch; integrations can read this list to separate units per server.')));
+    const editor = listEditor({
+        items: ctx.admin.servers || [],
+        addLabel: 'Add server',
+        blank: function () { return { name: '', connectUrl: '', enabled: true }; },
+        fields: [
+            { key: 'name', label: 'Server name', placeholder: 'Main server' },
+            { key: 'connectUrl', label: 'Connect URL', placeholder: 'fivem://connect/... or https://cfx.re/join/...' },
+            { key: 'enabled', label: 'Enabled', type: 'checkbox' }
+        ]
+    });
+    p.body.appendChild(editor.el);
+    return p.root;
+}
+
 const PANELS = {
+    fivem: fiveMPanel,
+    datasync: dataSyncPanel,
+    discord: discordPanel,
+    webapi: webApiPanel,
+    servers: serversPanel,
     community: communityPanel,
     style: stylePanel,
     login: loginPanel,

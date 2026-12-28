@@ -51,6 +51,50 @@ const THEME_DEFAULTS = {
 
 const DISPLAY_FONTS = ['Barlow Condensed', 'IBM Plex Sans'];
 
+// 地理与术语设置：时区、呼叫编号格式、紧急号码以及法律/财务术语名称
+const GEO_DEFAULTS = {
+    timezone: 'UTC',
+    callIdFormat: '{YEAR2}{MONTH}{DAY}{ID}',
+    emergencyNumber: '911',
+    tenCodeName: '10-Code',
+    boloName: 'BOLO',
+    terms: {
+        penalName: 'Penal Codes',
+        chargeName: 'Charges',
+        bailTypeName: 'Bail Type',
+        bailAmountName: 'Bail Amount',
+        jailTimeName: 'Jail Time',
+        currency: '$'
+    }
+};
+
+const TIMEZONES = ['UTC', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Europe/London', 'Europe/Berlin', 'Asia/Shanghai', 'Australia/Sydney'];
+
+function normalizeGeo(geo) {
+    const g = geo && typeof geo === 'object' ? geo : {};
+    function short(value, fallback, max) {
+        const s = String(value === undefined || value === null ? '' : value).trim().slice(0, max || 40);
+        return s || fallback;
+    }
+    const t = g.terms && typeof g.terms === 'object' ? g.terms : {};
+    const def = GEO_DEFAULTS.terms;
+    return {
+        timezone: TIMEZONES.indexOf(g.timezone) >= 0 ? g.timezone : GEO_DEFAULTS.timezone,
+        callIdFormat: short(g.callIdFormat, GEO_DEFAULTS.callIdFormat, 60),
+        emergencyNumber: short(g.emergencyNumber, GEO_DEFAULTS.emergencyNumber, 10),
+        tenCodeName: short(g.tenCodeName, GEO_DEFAULTS.tenCodeName, 40),
+        boloName: short(g.boloName, GEO_DEFAULTS.boloName, 40),
+        terms: {
+            penalName: short(t.penalName, def.penalName, 40),
+            chargeName: short(t.chargeName, def.chargeName, 40),
+            bailTypeName: short(t.bailTypeName, def.bailTypeName, 40),
+            bailAmountName: short(t.bailAmountName, def.bailAmountName, 40),
+            jailTimeName: short(t.jailTimeName, def.jailTimeName, 40),
+            currency: short(t.currency, def.currency, 8)
+        }
+    };
+}
+
 function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
 
 // 部门卡片点击跳转地址：站内路径或 http(s) 外链，留空由前端回退到 /dept/<id>
@@ -228,7 +272,8 @@ const ctx = {
             connectUrl: config.connectUrl || '',
             theme: normalizeTheme(config.theme),
             departments: normalizeDepartments(config.departments),
-            portal: Object.assign({}, PORTAL_DEFAULTS, config.portal || {})
+            portal: Object.assign({}, PORTAL_DEFAULTS, config.portal || {}),
+            geo: normalizeGeo(config.geo)
         };
     },
     // 管理员后台读取的完整可编辑配置（省略同步密钥）
@@ -240,7 +285,8 @@ const ctx = {
             connectUrl: pub.connectUrl,
             theme: pub.theme,
             departments: pub.departments,
-            portal: pub.portal
+            portal: pub.portal,
+            geo: pub.geo
         };
     },
     sessions: {
@@ -269,7 +315,8 @@ const ctx = {
             connectUrl: '',
             theme: clone(THEME_DEFAULTS),
             departments: clone(DEPARTMENT_DEFAULTS),
-            portal: clone(PORTAL_DEFAULTS)
+            portal: clone(PORTAL_DEFAULTS),
+            geo: clone(GEO_DEFAULTS)
         };
         Object.keys(config).forEach(function (k) { delete config[k]; });
         Object.assign(config, fresh);
@@ -312,9 +359,22 @@ const ctx = {
             });
             config.portal = next;
         }
+        if (patch.geo && typeof patch.geo === 'object') {
+            config.geo = normalizeGeo(Object.assign({}, normalizeGeo(config.geo), patch.geo, {
+                terms: Object.assign({}, normalizeGeo(config.geo).terms, patch.geo.terms || {})
+            }));
+        }
         lastRawConfig = JSON.stringify(config, null, 4) + '\n';
         fs.writeFileSync(configPath, lastRawConfig);
         return ctx.publicConfig();
+    },
+    // 重新生成 FiveM 资源推送状态用的同步密钥，写回 website.json 后资源下次推送自动读取新值
+    regenerateSyncToken() {
+        const token = 't3s_' + crypto.randomBytes(18).toString('hex');
+        config.syncToken = token;
+        lastRawConfig = JSON.stringify(config, null, 4) + '\n';
+        fs.writeFileSync(configPath, lastRawConfig);
+        return token;
     },
     sendJson(res, code, obj) {
         res.writeHead(code, { 'Content-Type': 'application/json' });

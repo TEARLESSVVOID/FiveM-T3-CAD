@@ -35,7 +35,7 @@ T3 CAD is a set of standalone FiveM resources that together form a community CAD
 
 ![T3-Core admin console](docs/preview/website-admin.png)
 
-<p align="center"><sub>T3-Core — admin console at <code>/admin</code>: personnel, customization, records and system sections</sub></p>
+<p align="center"><sub>T3-Core — admin console at <code>/admin</code>: personnel, customization, records, integrations and system sections</sub></p>
 
 ![T3-Tablet shell](docs/preview/tablet-shell.png)
 
@@ -77,8 +77,10 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
 
 - **Runs inside FiveM** — `fxmanifest.lua` declares `node_version '22'` and loads `website/server.js` as a server script. No external process, no `package.json`, no `node_modules`.
 - **Configuration-driven** — `config/website.json` defines `host`, `port`, `syncToken`, community name, theme, departments and portal copy.
-- **Admin console** — `GET /admin` ships with login-protected sections for Personnel & Access, Customization, Records & Codes and System: accounts, permission keys, departments, theme, login screen, call types, unit statuses, sounds, 10-codes, penal codes, record templates, addresses, search types, logs and danger-zone tools. Every change hot-reloads the portal over SSE.
-- **Granular admin permissions** — every account can be limited to specific admin sections (Personnel & Access, Customization, Records & Codes, System). The sidebar, deep links and API all enforce the allowed sections; roles are starting presets and the owner always keeps full access.
+- **Admin console** — `GET /admin` ships with login-protected sections for Personnel & Access, Customization, Records & Codes, Integrations and System: accounts, permission keys, departments, theme, regional terminology, login screen, call types, unit statuses, sounds, 10-codes, penal codes, record templates, addresses, search types, logs and danger-zone tools. Every change hot-reloads the portal over SSE.
+- **Granular admin permissions** — every account can be limited to specific admin sections (Personnel & Access, Customization, Records & Codes, Integrations, System). The sidebar, deep links, API actions and the datasets returned by `/api/admin/data` all respect the allowed sections; roles are starting presets and the owner always keeps full access.
+- **Integrations section** — FiveM integration page with portal endpoint, sync token and one-click token rotation; database sync overview with a safe settings backup export (accounts, hashes and API keys excluded); Discord webhook alerts with a test message button and invite link; Web API docs with permission key management; multi-server registry.
+- **Regional & terminology settings** — Style panel exposes timezone, emergency number, call ID format (`{YEAR2}{MONTH}{DAY}{ID}`), 10-Code/BOLO names, code book, charge, bail and jail time labels plus currency symbol, all persisted to `website.json` and exposed through `/api/config`.
 - **Record builder tools** — record template fields support flags (Required, Read-only, Supervisor only, Limited edit, Show in lookup). Templates can be exported as JSON, duplicated, and imported from JSON for sharing between communities.
 - **Bulk data migration** — 10-Codes and Penal Codes import/export JSON and CSV (quoted CSV, common aliases such as `name`, `class`, `bondAmount`, `months`), validated against list limits. Soundboard tones accept custom audio URLs plus button colors, and audit logs support text, user, type and date filters with CSV export.
 - **Department pages** — clicking a centered department card opens its own page at `/dept/<id>` with live on-duty roster, poster and quick links (Admin goes to `/admin`). Every department's destination is editable through the `link` field in Admin → Departments — a site path or an `https://` address.
@@ -102,7 +104,15 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
         { "id": "civilian", "label": "Civilian", "role": "General public", "color": "#8f9463", "visible": true, "link": "/dept/civilian" },
         { "id": "admin", "label": "Admin", "role": "Server operations", "color": "#8b929c", "visible": true, "link": "/admin" }
     ],
-    "portal": { "joinLabel": "Join Discord", "showRoster": true }
+    "portal": { "joinLabel": "Join Discord", "showRoster": true },
+    "geo": {
+        "timezone": "UTC",
+        "callIdFormat": "{YEAR2}{MONTH}{DAY}{ID}",
+        "emergencyNumber": "911",
+        "tenCodeName": "10-Code",
+        "boloName": "BOLO",
+        "terms": { "penalName": "Penal Codes", "chargeName": "Charges", "bailTypeName": "Bail Type", "bailAmountName": "Bail Amount", "jailTimeName": "Jail Time", "currency": "$" }
+    }
 }
 ```
 
@@ -116,8 +126,9 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
 | `theme` | Accent color and display font; editable in the admin console with instant portal sync |
 | `departments` | Carousel cards, `/dept` game values and each card's click destination (`link`); editable in the admin console |
 | `portal` | Portal copy, layout toggles, background image, tint and shade |
+| `geo` | Timezone, emergency number, call ID format, 10-Code/BOLO names and legal/financial terminology; editable in Admin → Style |
 
-Admin data (accounts, permission keys, status codes, record templates, logs) lives in `config/admin.json` and is managed from the admin console. The first-run account is `admin` / `t3admin` — change it under Personnel & Access → Accounts.
+Admin data (accounts, permission keys, status codes, record templates, Discord webhook settings, servers, logs) lives in `config/admin.json` and is managed from the admin console. The first-run account is `admin` / `t3admin` — change it under Personnel & Access → Accounts.
 
 The game-side roster helper in `integrations/roster.lua` reads `departments` and `community.name` from `website.json`, collects online players (`/dept <id>` sets a player's department) and pushes them to `POST /api/state` every 10 seconds.
 
@@ -128,14 +139,17 @@ The game-side roster helper in `integrations/roster.lua` reads `departments` and
 | `GET` | `/api/events` | Server-Sent Events stream of the current state |
 | `GET` | `/api/state` | Returns the latest state snapshot |
 | `POST` | `/api/state` | Replaces the state; requires `x-t3-token` |
-| `GET` | `/api/config` | Public community configuration (community, theme, departments, portal) |
+| `GET` | `/api/config` | Public community configuration (community, theme, departments, portal, geo) |
 | `GET` | `/admin` | Admin console (session cookie after sign-in) |
 | `POST` | `/api/admin/login` | Sign in with a community account; sets an HttpOnly session cookie |
-| `GET` | `/api/admin/data` | Full editable configuration and admin datasets |
-| `POST` | `/api/admin/config` | Update community, theme, departments, portal copy (broadcasts over SSE) |
+| `GET` | `/api/admin/data` | Editable configuration and admin datasets filtered to the account's allowed sections |
+| `POST` | `/api/admin/config` | Update community, theme, departments, portal copy, geo settings (broadcasts over SSE) |
 | `POST` | `/api/admin/account/save` · `/account/delete` | Create, update or remove accounts |
-| `POST` | `/api/admin/key/create` · `/key/delete` | Create or revoke permission keys |
-| `POST` | `/api/admin/collection` | Save a dataset: unit statuses, call types, 10-codes, penal codes, addresses, search types, record templates, quick links, quick intelligence, soundboard, automation, unit identifiers, unit groups, limits |
+| `POST` | `/api/admin/key/create` · `/key/delete` | Create or revoke permission keys (requires Access or Integrations) |
+| `POST` | `/api/admin/collection` | Save a dataset: unit statuses, call types, 10-codes, penal codes, addresses, search types, record templates, quick links, quick intelligence, soundboard, automation, unit identifiers, unit groups, limits, Discord settings, servers |
+| `GET` | `/api/admin/integration/info` | Portal endpoint, FiveM sync token and API route list (Integrations) |
+| `POST` | `/api/admin/integration/regenerate` | Rotate the FiveM sync token in `website.json` (Integrations) |
+| `POST` | `/api/admin/discord/test` | Send a test message to a Discord webhook URL (Integrations) |
 | `POST` | `/api/admin/danger/wipe` · `/transfer` · `/delete` | Wipe datasets, transfer ownership, reset the community |
 
 Push state from the game server or any script:

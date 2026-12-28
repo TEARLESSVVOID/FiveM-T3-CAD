@@ -78,6 +78,33 @@ export const SECTIONS = [
         ]
     },
     {
+        id: 'integrations',
+        label: 'Integrations',
+        icon: 'link',
+        groups: [
+            {
+                label: 'In-game integrations',
+                rows: [
+                    { id: 'fivem', title: 'Manage FiveM integration', desc: 'Connect the FiveM resource and push live unit state.', icon: 'cpu' },
+                    { id: 'datasync', title: 'Database sync', desc: 'Storage overview and settings backup snapshot.', icon: 'layers' }
+                ]
+            },
+            {
+                label: 'Connections',
+                rows: [
+                    { id: 'discord', title: 'Discord integration', desc: 'Webhook alerts, invite link and role sync notes.', icon: 'message' },
+                    { id: 'webapi', title: 'Web API', desc: 'Manage tool keys connected to the CAD.', icon: 'key' }
+                ]
+            },
+            {
+                label: 'Integration settings',
+                rows: [
+                    { id: 'servers', title: 'Servers', desc: 'Game servers that can push units to the portal.', icon: 'layers' }
+                ]
+            }
+        ]
+    },
+    {
         id: 'system',
         label: 'System',
         icon: 'settings',

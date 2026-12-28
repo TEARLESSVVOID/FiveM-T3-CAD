@@ -9,7 +9,7 @@ const crypto = require('crypto');
 const LOG_LIMIT = 400;
 const ASSIGNABLE_ROLES = ['admin', 'moderator', 'dispatcher'];
 // 后台分区权限：owner 固定全部，其余账户按 permissions 数组放行
-const SECTIONS = ['access', 'customization', 'records', 'system'];
+const SECTIONS = ['access', 'customization', 'records', 'integrations', 'system'];
 const ROLE_SECTIONS = {
     admin: SECTIONS.slice(),
     moderator: ['customization', 'records'],
@@ -119,6 +119,10 @@ function seedData() {
             volume: 0.6,
             events: { call: 'chime', message: 'ping', alert: 'alert' }
         },
+        discord: { webhookUrl: '', alerts: { call: true, unit: true, record: false, audit: false } },
+        servers: [
+            { id: uid('srv'), name: 'Main server', connectUrl: '', enabled: true }
+        ],
         soundboard: [
             { id: uid('sb'), label: 'Dispatch Beep', tone: 'beep', url: '', color: '#5f7ea8' },
             { id: uid('sb'), label: 'Attention', tone: 'alert', url: '', color: '#b0603f' },
@@ -356,6 +360,31 @@ const CLEANERS = {
             maxCivilianCharacters: Math.round(number(v.maxCivilianCharacters, 0, 50, 2)),
             requireApproval: !!v.requireApproval
         };
+    },
+    discord: function (value) {
+        const v = value || {};
+        const alerts = v.alerts || {};
+        let webhookUrl = text(v.webhookUrl, 300);
+        if (webhookUrl && !/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//i.test(webhookUrl)) { webhookUrl = ''; }
+        return {
+            webhookUrl: webhookUrl,
+            alerts: {
+                call: alerts.call !== false,
+                unit: alerts.unit !== false,
+                record: !!alerts.record,
+                audit: !!alerts.audit
+            }
+        };
+    },
+    servers: function (items) {
+        return (Array.isArray(items) ? items : []).slice(0, 20).map(function (it) {
+            return {
+                id: text(it.id, 20) || uid('srv'),
+                name: text(it.name, 40),
+                connectUrl: text(it.connectUrl, 200),
+                enabled: it.enabled !== false
+            };
+        }).filter(function (it) { return it.name; });
     }
 };
 
