@@ -13,8 +13,11 @@ const FILES = {
     admin:    'admin.webp'
 };
 
+export function portraitSrc(deptId) {
+    return BASE + (FILES[deptId] || FILES.civilian);
+}
+
 export function portraitImg(deptId) {
-    const file = FILES[deptId] || FILES.civilian;
     // 同步加载不懒加载：刷新时图片随首帧一起就位，避免卡片先空后弹入
-    return '<img src="' + BASE + file + '" alt="" draggable="false" decoding="async">';
+    return '<img src="' + portraitSrc(deptId) + '" alt="" draggable="false" decoding="async">';
 }

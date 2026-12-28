@@ -1,13 +1,18 @@
-import { getDepartments } from './departments.js';
+import { getDepartments, departmentHref } from './departments.js';
 import { portraitImg } from './portraits.js';
 
 // 名册卡：整卡铺满照片，顶部叠名称与箭头，底部叠职责与等宽在班计数
+// 使用真实链接：中键/修饰键可直接新标签页打开，普通点击由 looping.js 居中并跳转
 export function renderCards(departments) {
     const track = document.getElementById('track');
     track.innerHTML = '';
     (departments || []).forEach(function (dept, i) {
-        const card = document.createElement('article');
+        const card = document.createElement('a');
         card.className = 'dept';
+        card.href = departmentHref(dept);
+        card.setAttribute('draggable', 'false');
+        card.dataset.deptId = dept.id;
+        card.setAttribute('aria-label', 'Open ' + dept.label + ' page');
         card.style.setProperty('--dept-color', dept.color);
         card.style.setProperty('--i', i);
         card.innerHTML = ''

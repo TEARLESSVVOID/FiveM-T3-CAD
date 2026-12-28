@@ -34,14 +34,14 @@ const PORTAL_DEFAULTS = {
 
 // 门户默认部门：管理员可在 Admin 页面增删改，游戏侧 /dept 同步校验
 const DEPARTMENT_DEFAULTS = [
-    { id: 'civilian', label: 'Civilian', role: 'General public',           color: '#8f9463', visible: true },
-    { id: 'police',   label: 'Police',   role: 'Patrol and investigations', color: '#5f7ea8', visible: true },
-    { id: 'fire',     label: 'Fire',     role: 'Suppression and rescue',    color: '#b0603f', visible: true },
-    { id: 'ems',      label: 'EMS',      role: 'Medical response',          color: '#5f9c82', visible: true },
-    { id: 'dispatch', label: 'Dispatch', role: 'Radio coordination',        color: '#9188b8', visible: true },
-    { id: 'dmv',      label: 'DMV',      role: 'Records and licensing',     color: '#a89a5f', visible: true },
-    { id: 'law',      label: 'Law',      role: 'Legal counsel',             color: '#a878a0', visible: true },
-    { id: 'admin',    label: 'Admin',    role: 'Server operations',         color: '#8b929c', visible: true }
+    { id: 'civilian', label: 'Civilian', role: 'General public',           color: '#8f9463', visible: true, link: '/dept/civilian' },
+    { id: 'police',   label: 'Police',   role: 'Patrol and investigations', color: '#5f7ea8', visible: true, link: '/dept/police' },
+    { id: 'fire',     label: 'Fire',     role: 'Suppression and rescue',    color: '#b0603f', visible: true, link: '/dept/fire' },
+    { id: 'ems',      label: 'EMS',      role: 'Medical response',          color: '#5f9c82', visible: true, link: '/dept/ems' },
+    { id: 'dispatch', label: 'Dispatch', role: 'Radio coordination',        color: '#9188b8', visible: true, link: '/dept/dispatch' },
+    { id: 'dmv',      label: 'DMV',      role: 'Records and licensing',     color: '#a89a5f', visible: true, link: '/dept/dmv' },
+    { id: 'law',      label: 'Law',      role: 'Legal counsel',             color: '#a878a0', visible: true, link: '/dept/law' },
+    { id: 'admin',    label: 'Admin',    role: 'Server operations',         color: '#8b929c', visible: true, link: '/admin' }
 ];
 
 const THEME_DEFAULTS = {
@@ -52,6 +52,15 @@ const THEME_DEFAULTS = {
 const DISPLAY_FONTS = ['Barlow Condensed', 'IBM Plex Sans'];
 
 function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+// 部门卡片点击跳转地址：站内路径或 http(s) 外链，留空由前端回退到 /dept/<id>
+function normalizeLink(value) {
+    const s = String(value || '').trim().slice(0, 300);
+    if (!s) { return ''; }
+    if (/^https?:\/\//i.test(s)) { return s; }
+    if (s.charAt(0) === '/' && s.charAt(1) !== '/') { return s; }
+    return '';
+}
 
 function normalizeDepartments(list) {
     if (!Array.isArray(list)) { return clone(DEPARTMENT_DEFAULTS); }
@@ -69,7 +78,8 @@ function normalizeDepartments(list) {
             label: label,
             role: String(item.role || '').trim().slice(0, 60),
             color: color,
-            visible: item.visible !== false
+            visible: item.visible !== false,
+            link: normalizeLink(item.link)
         });
     });
     return out.length ? out : clone(DEPARTMENT_DEFAULTS);
@@ -153,6 +163,9 @@ function resolveFile(pathname) {
     }
     if (pathname === '/admin' || pathname === '/admin/') {
         return path.join(BASE_DIR, 'pages', 'admin.html');
+    }
+    if (pathname === '/dept' || pathname.startsWith('/dept/')) {
+        return path.join(BASE_DIR, 'pages', 'department.html');
     }
     for (const prefix in STATIC_DIRS) {
         if (!pathname.startsWith(prefix)) { continue; }

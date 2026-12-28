@@ -177,9 +177,16 @@ export function initLoop() {
         stepBy(dir, 480);
     }, { passive: false, signal: ac.signal });
 
+    function openCard(card) {
+        const href = card.getAttribute('href');
+        if (!href) { return; }
+        window.location.assign(href);
+    }
+
     // 拖拽：按住时跟手位移，松手按末速度惯性滑行并吸附到最近卡片
+    // 带修饰键的左键与中键不接管，保留浏览器新标签页打开链接的行为
     roster.addEventListener('pointerdown', function (e) {
-        if (e.button !== 0) { return; }
+        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) { return; }
         cancelAnimationFrame(rafId);
         anim = null;
         drag = {
@@ -219,11 +226,12 @@ export function initLoop() {
         if (roster.hasPointerCapture(e.pointerId)) { roster.releasePointerCapture(e.pointerId); }
 
         if (!d.moved) {
-            // 点击卡片：把它转到正中；点击空白则回弹到最近一张
+            // 点击卡片：非居中卡先转到正中；已居中的卡直接跳转到对应页面；点击空白则回弹
             if (d.card) {
                 const i = cards.indexOf(d.card);
                 if (i >= 0) {
-                    animateTo(Math.round(d.pos) + wrap(i - d.pos), 560);
+                    if (i === activeIndex) { openCard(d.card); }
+                    else { animateTo(Math.round(d.pos) + wrap(i - d.pos), 560); }
                     return;
                 }
             }
@@ -238,6 +246,26 @@ export function initLoop() {
 
     roster.addEventListener('pointerup', endDrag, sig);
     roster.addEventListener('pointercancel', endDrag, sig);
+
+    // 普通左键点击已由 pointerup 处理，这里只拦掉浏览器默认跳转，避免侧卡被误跳
+    track.addEventListener('click', function (e) {
+        const card = e.target.closest ? e.target.closest('a.dept') : null;
+        if (!card) { return; }
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) { return; }
+        if (e.detail > 0) { e.preventDefault(); }
+    }, sig);
+
+    // 键盘：卡片可 Tab 聚焦，回车/空格居中或进入对应页面
+    track.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') { return; }
+        const card = e.target.closest ? e.target.closest('a.dept') : null;
+        if (!card) { return; }
+        e.preventDefault();
+        const i = cards.indexOf(card);
+        if (i < 0) { return; }
+        if (i === activeIndex) { openCard(card); }
+        else { goToIndex(i); }
+    }, sig);
 
     // 键盘：左右方向键翻卡
     document.addEventListener('keydown', function (e) {

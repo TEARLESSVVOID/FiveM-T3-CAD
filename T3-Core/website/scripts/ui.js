@@ -47,7 +47,7 @@ function applyBackground(p) {
 }
 
 // 主题：管理员在后台修改强调色与标题字体后立即生效
-function applyTheme(theme) {
+export function applyTheme(theme) {
     const t = theme || {};
     const accent = /^#[0-9a-fA-F]{6}$/.test(t.accent || '') ? t.accent : '#e2a33d';
     const display = t.displayFont === 'IBM Plex Sans' ? 'IBM Plex Sans' : 'Barlow Condensed';

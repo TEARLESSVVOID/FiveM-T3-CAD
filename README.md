@@ -78,6 +78,7 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
 - **Runs inside FiveM** — `fxmanifest.lua` declares `node_version '22'` and loads `website/server.js` as a server script. No external process, no `package.json`, no `node_modules`.
 - **Configuration-driven** — `config/website.json` defines `host`, `port`, `syncToken`, community name, theme, departments and portal copy.
 - **Admin console** — `GET /admin` ships with login-protected sections for Personnel & Access, Customization, Records & Codes and System: accounts, permission keys, departments, theme, login screen, call types, unit statuses, sounds, 10-codes, penal codes, record templates, addresses, search types, logs and danger-zone tools. Every change hot-reloads the portal over SSE.
+- **Department pages** — clicking a centered department card opens its own page at `/dept/<id>` with live on-duty roster, poster and quick links (Admin goes to `/admin`). Every department's destination is editable through the `link` field in Admin → Departments — a site path or an `https://` address.
 - **Real-time sync** — browsers subscribe to `GET /api/events` (SSE); the server pushes updates within milliseconds.
 - **State ingestion API** — game resources or automation can `POST /api/state` with the `x-t3-token` header (sync token or a permission key created in the admin console) to update the live player list and server status.
 - **Free and open source** — no license tiers, no metered features and no external services.
@@ -95,7 +96,8 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
     "discordUrl": "#",
     "theme": { "accent": "#e2a33d", "displayFont": "Barlow Condensed" },
     "departments": [
-        { "id": "civilian", "label": "Civilian", "role": "General public", "color": "#8f9463", "visible": true }
+        { "id": "civilian", "label": "Civilian", "role": "General public", "color": "#8f9463", "visible": true, "link": "/dept/civilian" },
+        { "id": "admin", "label": "Admin", "role": "Server operations", "color": "#8b929c", "visible": true, "link": "/admin" }
     ],
     "portal": { "joinLabel": "Join Discord", "showRoster": true }
 }
@@ -109,7 +111,7 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
 | `community.name` / `community.logo` / `community.id` | Community identity shown in the portal and admin console |
 | `discordUrl` | Target of the portal join button |
 | `theme` | Accent color and display font; editable in the admin console with instant portal sync |
-| `departments` | Carousel cards and `/dept` game values; editable in the admin console |
+| `departments` | Carousel cards, `/dept` game values and each card's click destination (`link`); editable in the admin console |
 | `portal` | Portal copy, layout toggles, background image, tint and shade |
 
 Admin data (accounts, permission keys, status codes, record templates, logs) lives in `config/admin.json` and is managed from the admin console. The first-run account is `admin` / `t3admin` — change it under Personnel & Access → Accounts.
@@ -161,8 +163,8 @@ T3-Core/
     ├── server.js           # HTTP server, static routing, API scanning
     ├── server/             # sse.js, state.js, admin.js
     ├── api/                # Auto-registered route modules (config, state, admin)
-    ├── pages/              # index.html, admin.html
-    ├── styles/             # base.css, topbar.css, portal.css, admin.css
+    ├── pages/              # index.html, department.html, admin.html
+    ├── styles/             # base.css, topbar.css, portal.css, department.css, admin.css
     ├── scripts/            # shared portal modules + scripts/admin/ console modules
     └── media/
         ├── images/
@@ -275,7 +277,8 @@ T3 CAD is still being built. Planned work includes:
 - [x] Add game-server state collection and push it to `POST /api/state`
 - [ ] Build `T3-Core/integrations` modules for idcard, tablet and notices
 - [ ] Connect T3-idcard status messages to T3-Notice
-- [ ] Expand portal pages beyond the community landing page
+- [x] Add department pages at `/dept/<id>` reachable from the portal carousel
+- [ ] Expand portal pages beyond the community landing page and department pages
 - [x] Add authentication for the web portal (`/admin` accounts, sessions and permission keys)
 - [ ] Connect CAD dispatch screens to the admin-managed call types, statuses and record templates
 

@@ -54,6 +54,8 @@
     border: 1px solid var(--hairline);
     border-radius: 16px;
     overflow: hidden;
+    color: inherit;
+    text-decoration: none;
     cursor: pointer;
     transform: translate(-50%, -50%);
     will-change: transform, opacity;

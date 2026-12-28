@@ -301,17 +301,18 @@ function departmentsPanel(ctx) {
         }
     });
     p.body.appendChild(card(
-        hint('Up to ' + limit + ' departments. The ID is what players type in game with /dept <id>. Hidden departments disappear from the portal carousel but stay selectable in game. Changes reach the portal instantly.')
+        hint('Up to ' + limit + ' departments. The ID is what players type in game with /dept <id>. Hidden departments disappear from the portal carousel but stay selectable in game. Link is where the department card goes when clicked — a site path such as /dept/police or an https:// address; leave empty to use the built-in department page. Changes reach the portal instantly.')
     ));
     const editor = listEditor({
         items: ctx.config.departments || [],
         addLabel: 'Add department',
-        blank: function () { return { id: '', label: '', role: '', color: '#8b929c', visible: true }; },
+        blank: function () { return { id: '', label: '', role: '', color: '#8b929c', visible: true, link: '' }; },
         fields: [
             { key: 'label', label: 'Name', placeholder: 'Police' },
             { key: 'role', label: 'Description', placeholder: 'Patrol and investigations' },
             { key: 'color', label: 'Color', type: 'color' },
             { key: 'id', label: 'ID', placeholder: 'police' },
+            { key: 'link', label: 'Link', placeholder: '/dept/police' },
             { key: 'visible', label: 'Shown', type: 'checkbox' }
         ]
     });

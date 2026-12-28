@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Department — T3 CAD</title>
+    <link rel="preload" href="/media/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/media/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/styles/base.css">
+    <link rel="stylesheet" href="/styles/topbar.css">
+    <link rel="stylesheet" href="/styles/department.css">
+</head>
+<body class="dept-body">
+    <div class="dept-ambient" aria-hidden="true"></div>
+
+    <header class="topbar dept-topbar">
+        <div class="topbar-left">
+            <a class="brand" href="/">
+                <img class="brand-logo" id="brandLogo" src="/media/images/server-logo.webp" alt="" width="32" height="32">
+                <span class="brand-word" id="brandWord">T3 CAD</span>
+            </a>
+        </div>
+        <a class="dept-back" href="/">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+            <span>All departments</span>
+        </a>
+    </header>
+
+    <main class="dept-main">
+        <section class="dept-hero" id="deptHero" hidden>
+            <div class="dept-copy">
+                <span class="dept-kicker mono" id="deptKicker">Department</span>
+                <h1 class="dept-title" id="deptTitle"></h1>
+                <p class="dept-tagline" id="deptRole"></p>
+
+                <div class="dept-live" id="deptLive">
+                    <i class="dept-live-dot" aria-hidden="true"></i>
+                    <span id="liveText">Waiting for sync</span>
+                </div>
+
+                <div class="dept-roster-wrap">
+                    <span class="dept-sub mono">On duty</span>
+                    <div class="dept-roster" id="deptRoster" aria-live="polite"></div>
+                </div>
+
+                <div class="dept-actions">
+                    <a class="dept-btn dept-btn-primary" id="primaryAction" href="/">Back to community</a>
+                    <a class="dept-btn" id="secondaryAction" href="/admin">Admin console</a>
+                </div>
+            </div>
+
+            <figure class="dept-poster">
+                <img id="deptPortrait" src="/media/images/portraits/civilian.webp" alt="" draggable="false" decoding="async">
+                <figcaption class="dept-poster-foot">
+                    <span class="dept-poster-name" id="posterName"></span>
+                    <span class="dept-poster-count mono" id="posterCount">—</span>
+                </figcaption>
+            </figure>
+        </section>
+
+        <section class="dept-missing" id="deptMissing" hidden>
+            <span class="dept-kicker mono">404</span>
+            <h1 class="dept-title">Department not found</h1>
+            <p class="dept-tagline">That department is not part of this community. Check the link or head back to the community portal.</p>
+            <div class="dept-actions">
+                <a class="dept-btn dept-btn-primary" href="/">Back to community</a>
+            </div>
+        </section>
+    </main>
+
+    <script type="module" src="/scripts/department.js"></script>
+</body>
+</html>
