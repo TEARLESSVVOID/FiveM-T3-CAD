@@ -8,7 +8,9 @@ export function initLoop() {
 
     const cards = Array.prototype.slice.call(track.children);
     const N = cards.length;
-    if (!N) { return; }
+    if (!N) { return { destroy: function () {} }; }
+    const ac = new AbortController();
+    const sig = { signal: ac.signal };
 
     const dotsBox = document.getElementById('loopDots');
     const indexLabel = document.getElementById('loopIndex');
@@ -173,7 +175,7 @@ export function initLoop() {
         wheelAcc = 0;
         wheelUnlock = now + 340;
         stepBy(dir, 480);
-    }, { passive: false });
+    }, { passive: false, signal: ac.signal });
 
     // 拖拽：按住时跟手位移，松手按末速度惯性滑行并吸附到最近卡片
     roster.addEventListener('pointerdown', function (e) {
@@ -192,7 +194,7 @@ export function initLoop() {
         };
         roster.setPointerCapture(e.pointerId);
         roster.classList.add('dragging');
-    });
+    }, sig);
 
     roster.addEventListener('pointermove', function (e) {
         if (!drag || e.pointerId !== drag.id) { return; }
@@ -207,7 +209,7 @@ export function initLoop() {
             drag.lastX = e.clientX;
             drag.lastT = now;
         }
-    });
+    }, sig);
 
     function endDrag(e) {
         if (!drag || e.pointerId !== drag.id) { return; }
@@ -234,23 +236,32 @@ export function initLoop() {
         animateTo(target, 480);
     }
 
-    roster.addEventListener('pointerup', endDrag);
-    roster.addEventListener('pointercancel', endDrag);
+    roster.addEventListener('pointerup', endDrag, sig);
+    roster.addEventListener('pointercancel', endDrag, sig);
 
     // 键盘：左右方向键翻卡
     document.addEventListener('keydown', function (e) {
         if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
         else if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
-    });
+    }, sig);
 
     let resizeT = 0;
     window.addEventListener('resize', function () {
         clearTimeout(resizeT);
         resizeT = setTimeout(function () { measure(); render(); }, 80);
-    });
+    }, sig);
 
     if (totalLabel) { totalLabel.textContent = pad(N); }
     measure();
     buildDots();
     render();
+
+    return {
+        destroy() {
+            cancelAnimationFrame(rafId);
+            clearTimeout(resizeT);
+            ac.abort();
+            roster.classList.remove('dragging');
+        }
+    };
 }

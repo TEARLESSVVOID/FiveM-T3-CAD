@@ -1,0 +1,126 @@
+// 管理后台导航结构：与 Sonoran CAD 后台一致的四个分区与分组行
+export const SECTIONS = [
+    {
+        id: 'access',
+        label: 'Personnel & Access',
+        icon: 'users',
+        groups: [
+            {
+                label: 'Members and permissions',
+                rows: [
+                    { id: 'accounts', title: 'Accounts', desc: 'Create accounts and manage their access.', icon: 'user' },
+                    { id: 'identifiers', title: 'Unit identifiers', desc: 'Custom identifiers assigned to members.', icon: 'idcard' },
+                    { id: 'keys', title: 'Permission keys', desc: 'API keys for external integrations.', icon: 'key' },
+                    { id: 'departments', title: 'Departments', desc: 'Departments shown on the community portal.', icon: 'layers' },
+                    { id: 'unitgroups', title: 'Persistent unit groups', desc: 'Saved groups that stay together in the field.', icon: 'users' }
+                ]
+            },
+            {
+                label: 'Access rules',
+                rows: [
+                    { id: 'limits', title: 'User account rules', desc: 'Limits applied to member accounts.', icon: 'shield' }
+                ]
+            }
+        ]
+    },
+    {
+        id: 'customization',
+        label: 'Customization',
+        icon: 'sliders',
+        groups: [
+            {
+                label: 'Community appearance',
+                rows: [
+                    { id: 'community', title: 'Community information', desc: 'Community name and server logo.', icon: 'building' },
+                    { id: 'style', title: 'Style', desc: 'Accent color, typography and interface tone.', icon: 'palette' },
+                    { id: 'login', title: 'Custom login screen', desc: 'Background, tint and portal copy.', icon: 'log-in' }
+                ]
+            },
+            {
+                label: 'Dispatch settings',
+                rows: [
+                    { id: 'calllayout', title: 'Dispatch call layout', desc: 'Call types and their priorities.', icon: 'layout' },
+                    { id: 'unitstatus', title: 'Unit status codes', desc: 'Statuses units can set on the radio.', icon: 'shield' },
+                    { id: 'notifications', title: 'Notification sounds', desc: 'Sound alerts for dispatch events.', icon: 'bell' },
+                    { id: 'soundboard', title: 'Soundboard', desc: 'Tones dispatch can play on demand.', icon: 'volume' },
+                    { id: 'quickintel', title: 'Quick intelligence', desc: 'Ready-made dispatch text snippets.', icon: 'sparkles' }
+                ]
+            },
+            {
+                label: 'Workflows',
+                rows: [
+                    { id: 'automations', title: 'Automations', desc: 'Actions run when CAD events happen.', icon: 'zap' },
+                    { id: 'quicklinks', title: 'Quick links', desc: 'Shortcuts shared with every member.', icon: 'link' }
+                ]
+            }
+        ]
+    },
+    {
+        id: 'records',
+        label: 'Records & Codes',
+        icon: 'file-text',
+        groups: [
+            {
+                label: 'Records and codes editor',
+                rows: [
+                    { id: 'records', title: 'Custom records', desc: 'Record templates and their fields.', icon: 'file-text' },
+                    { id: 'tencodes', title: '10-Codes', desc: 'Codes used on the radio.', icon: 'hash' },
+                    { id: 'penalcodes', title: 'Penal codes', desc: 'Charges, fines and jail time.', icon: 'scale' }
+                ]
+            },
+            {
+                label: 'Lookup settings',
+                rows: [
+                    { id: 'addresses', title: 'Addresses', desc: 'Addresses searchable in the CAD.', icon: 'map-pin' },
+                    { id: 'searchtypes', title: 'Search types', desc: 'What members can search records by.', icon: 'search' }
+                ]
+            }
+        ]
+    },
+    {
+        id: 'system',
+        label: 'System',
+        icon: 'settings',
+        groups: [
+            {
+                label: 'Activity and usage',
+                rows: [
+                    { id: 'logs', title: 'Logs', desc: 'What administrators changed and when.', icon: 'history' },
+                    { id: 'ai', title: 'AI usage', desc: 'How much AI your community used.', icon: 'cpu' },
+                    { id: 'limitsinfo', title: 'Limits', desc: 'See what the community is limited to.', icon: 'gauge' }
+                ]
+            },
+            {
+                label: 'Community management',
+                rows: [
+                    { id: 'communityid', title: 'Community ID', desc: 'Unique ID used by integrations.', icon: 'hash' },
+                    { id: 'donations', title: 'Donations', desc: 'Support and licensing for T3 CAD.', icon: 'heart' }
+                ]
+            },
+            {
+                label: 'Danger zone',
+                danger: true,
+                rows: [
+                    { id: 'wipe', title: 'Wipe records', desc: 'Remove records, codes and audit logs.', icon: 'trash', danger: true },
+                    { id: 'transfer', title: 'Transfer ownership', desc: 'Move community ownership to another account.', icon: 'swap', danger: true },
+                    { id: 'delete', title: 'Delete community', desc: 'Reset website configuration and admin data.', icon: 'alert', danger: true }
+                ]
+            }
+        ]
+    }
+];
+
+export function findSection(id) {
+    return SECTIONS.find(function (s) { return s.id === id; }) || SECTIONS[0];
+}
+
+export function findPanel(panelId) {
+    for (let i = 0; i < SECTIONS.length; i++) {
+        const section = SECTIONS[i];
+        for (let g = 0; g < section.groups.length; g++) {
+            const row = section.groups[g].rows.find(function (r) { return r.id === panelId; });
+            if (row) { return { section: section, row: row }; }
+        }
+    }
+    return null;
+}

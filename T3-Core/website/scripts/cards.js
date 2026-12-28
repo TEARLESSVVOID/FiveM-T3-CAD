@@ -1,11 +1,11 @@
-import { DEPARTMENTS } from './departments.js';
+import { getDepartments } from './departments.js';
 import { portraitImg } from './portraits.js';
 
 // 名册卡：整卡铺满照片，顶部叠名称与箭头，底部叠职责与等宽在班计数
-export function renderCards() {
+export function renderCards(departments) {
     const track = document.getElementById('track');
     track.innerHTML = '';
-    DEPARTMENTS.forEach(function (dept, i) {
+    (departments || []).forEach(function (dept, i) {
         const card = document.createElement('article');
         card.className = 'dept';
         card.style.setProperty('--dept-color', dept.color);
@@ -16,7 +16,7 @@ export function renderCards() {
             + '<header class="dept-head"><h2 class="dept-name">' + dept.label + '</h2>'
             + '<svg class="dept-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></header>'
             + '<footer class="dept-meta">'
-            + '<p class="dept-role">' + dept.role + '</p>'
+            + '<p class="dept-role">' + (dept.role || '') + '</p>'
             + '<span class="dept-count" id="badge-' + dept.id + '">—</span>'
             + '</footer>';
         track.appendChild(card);
@@ -34,7 +34,7 @@ export function updateBadges(state) {
             counts[dept] = (counts[dept] || 0) + 1;
         });
     }
-    DEPARTMENTS.forEach(function (dept) {
+    getDepartments().forEach(function (dept) {
         const badge = document.getElementById('badge-' + dept.id);
         if (!badge) { return; }
         if (!fresh) {

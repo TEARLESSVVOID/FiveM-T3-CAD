@@ -1,0 +1,212 @@
+'use strict';
+
+// 管理后台接口：/api/admin/* 统一入口，除 login/session 外都需要有效会话
+const PREFIX = '/api/admin/';
+const COOKIE = 't3_admin';
+const COOKIE_MAX_AGE = 12 * 60 * 60;
+
+function parseCookies(header) {
+    const out = {};
+    String(header || '').split(';').forEach(function (part) {
+        const idx = part.indexOf('=');
+        if (idx < 0) { return; }
+        out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
+    });
+    return out;
+}
+
+function sessionToken(req) {
+    return parseCookies(req.headers.cookie)[COOKIE] || '';
+}
+
+function json(res, code, obj) {
+    res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(obj));
+}
+
+async function readJson(req) {
+    let raw = '';
+    try {
+        raw = await new Promise(function (resolve, reject) {
+            let size = 0;
+            const chunks = [];
+            req.on('data', function (c) {
+                size += c.length;
+                if (size > 1024 * 1024) { req.destroy(); reject(new Error('payload too large')); return; }
+                chunks.push(c);
+            });
+            req.on('end', function () { resolve(Buffer.concat(chunks).toString('utf8')); });
+            req.on('error', reject);
+        });
+    } catch (err) {
+        return null;
+    }
+    if (!raw) { return {}; }
+    try {
+        return JSON.parse(raw);
+    } catch (err) {
+        return null;
+    }
+}
+
+module.exports = [{
+    prefix: PREFIX,
+    handler(req, res, ctx, pathname) {
+        const action = pathname.slice(PREFIX.length).replace(/\/+$/, '');
+        const method = req.method;
+        const admin = ctx.admin;
+
+        function currentSession() {
+            const token = sessionToken(req);
+            const s = ctx.sessions.get(token);
+            if (!s) { return null; }
+            const data = admin.publicData();
+            const account = data.accounts.find(function (a) { return a.id === s.accountId; });
+            if (!account || account.disabled) { return null; }
+            return { token: token, account: account };
+        }
+
+        // ---- 公开动作：登录、会话检查 ----
+        if (action === 'login' && method === 'POST') {
+            return readJson(req).then(function (body) {
+                if (!body) { return json(res, 400, { error: 'Bad request' }); }
+                const account = admin.auth(body.username, body.password);
+                if (!account) { return json(res, 401, { error: 'Invalid username or password' }); }
+                const token = ctx.sessions.create(account.id);
+                res.setHeader('Set-Cookie', COOKIE + '=' + token + '; HttpOnly; Path=/; SameSite=Lax; Max-Age=' + COOKIE_MAX_AGE);
+                json(res, 200, { account: account });
+            });
+        }
+
+        if (action === 'session' && method === 'GET') {
+            const s = currentSession();
+            return json(res, 200, s ? { authenticated: true, account: s.account } : { authenticated: false, account: null });
+        }
+
+        if (action === 'logout' && method === 'POST') {
+            const token = sessionToken(req);
+            if (token) { ctx.sessions.destroy(token); }
+            res.setHeader('Set-Cookie', COOKIE + '=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0');
+            return json(res, 200, { ok: true });
+        }
+
+        // ---- 以下动作全部需要登录 ----
+        const session = currentSession();
+        if (!session) { return json(res, 401, { error: 'Not signed in' }); }
+        const actor = session.account.username;
+
+        if (action === 'data' && method === 'GET') {
+            return json(res, 200, {
+                config: ctx.editableConfig(),
+                admin: admin.publicData()
+            });
+        }
+
+        if (action === 'config' && method === 'POST') {
+            return readJson(req).then(function (body) {
+                if (!body || typeof body !== 'object') { return json(res, 400, { error: 'Bad request' }); }
+                if (Array.isArray(body.departments)) {
+                    if (body.departments.length > admin.limits().maxDepartments) {
+                        return json(res, 400, { error: 'Department limit is ' + admin.limits().maxDepartments });
+                    }
+                    if (!body.departments.length) {
+                        return json(res, 400, { error: 'At least one department is required' });
+                    }
+                }
+                const saved = ctx.saveConfig(body);
+                ctx.sse.broadcastConfig(saved);
+                admin.log(actor, 'config.update', 'Updated ' + Object.keys(body).join(', '));
+                json(res, 200, { config: ctx.editableConfig() });
+            });
+        }
+
+        if (action === 'account/save' && method === 'POST') {
+            return readJson(req).then(function (body) {
+                if (!body) { return json(res, 400, { error: 'Bad request' }); }
+                if (body.id && body.id === session.account.id && body.disabled) {
+                    return json(res, 400, { error: 'You cannot disable your own account' });
+                }
+                const result = admin.saveAccount(body, actor);
+                if (result.error) { return json(res, 400, result); }
+                json(res, 200, result);
+            });
+        }
+
+        if (action === 'account/delete' && method === 'POST') {
+            return readJson(req).then(function (body) {
+                if (!body || !body.id) { return json(res, 400, { error: 'Bad request' }); }
+                if (body.id === session.account.id) { return json(res, 400, { error: 'You cannot delete the account you are signed in with' }); }
+                const result = admin.deleteAccount(body.id, actor);
+                if (result.error) { return json(res, 400, result); }
+                json(res, 200, result);
+            });
+        }
+
+        if (action === 'key/create' && method === 'POST') {
+            return readJson(req).then(function (body) {
+                const result = admin.createKey(body || {}, actor);
+                if (result.error) { return json(res, 400, result); }
+                json(res, 200, result);
+            });
+        }
+
+        if (action === 'key/delete' && method === 'POST') {
+            return readJson(req).then(function (body) {
+                if (!body || !body.id) { return json(res, 400, { error: 'Bad request' }); }
+                const result = admin.deleteKey(body.id, actor);
+                if (result.error) { return json(res, 400, result); }
+                json(res, 200, result);
+            });
+        }
+
+        if (action === 'collection' && method === 'POST') {
+            return readJson(req).then(function (body) {
+                if (!body || !body.name) { return json(res, 400, { error: 'Bad request' }); }
+                const value = body.value !== undefined ? body.value : body.items;
+                const result = admin.saveCollection(body.name, value, actor);
+                if (result.error) { return json(res, 400, result); }
+                json(res, 200, result);
+            });
+        }
+
+        if (action === 'log/clear' && method === 'POST') {
+            admin.clearLogs(actor);
+            return json(res, 200, { ok: true });
+        }
+
+        if (action === 'danger/wipe' && method === 'POST') {
+            return readJson(req).then(function (body) {
+                if (!body || !Array.isArray(body.targets)) { return json(res, 400, { error: 'Bad request' }); }
+                const result = admin.wipe(body.targets, actor);
+                if (result.error) { return json(res, 400, result); }
+                json(res, 200, result);
+            });
+        }
+
+        if (action === 'danger/transfer' && method === 'POST') {
+            return readJson(req).then(function (body) {
+                if (!body || !body.accountId) { return json(res, 400, { error: 'Bad request' }); }
+                const result = admin.transfer(body.accountId, actor);
+                if (result.error) { return json(res, 400, result); }
+                json(res, 200, result);
+            });
+        }
+
+        if (action === 'danger/delete' && method === 'POST') {
+            return readJson(req).then(function (body) {
+                const name = String((ctx.config.community && ctx.config.community.name) || '').trim();
+                if (!body || String(body.confirm || '').trim() !== name) {
+                    return json(res, 400, { error: 'Confirmation text does not match' });
+                }
+                ctx.sessions.clear();
+                admin.reset();
+                const saved = ctx.resetConfig();
+                ctx.sse.broadcastConfig(saved);
+                res.setHeader('Set-Cookie', COOKIE + '=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0');
+                json(res, 200, { ok: true });
+            });
+        }
+
+        json(res, 404, { error: 'Unknown admin action' });
+    }
+}];

@@ -6,6 +6,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 // 在 FiveM 里运行时用资源路径定位，本地 node 直接运行时用脚本所在目录
 const BASE_DIR = (typeof GetResourcePath === 'function' && typeof GetCurrentResourceName === 'function')
@@ -31,6 +32,57 @@ const PORTAL_DEFAULTS = {
     backgroundShade: 0.45
 };
 
+// 门户默认部门：管理员可在 Admin 页面增删改，游戏侧 /dept 同步校验
+const DEPARTMENT_DEFAULTS = [
+    { id: 'civilian', label: 'Civilian', role: 'General public',           color: '#8f9463', visible: true },
+    { id: 'police',   label: 'Police',   role: 'Patrol and investigations', color: '#5f7ea8', visible: true },
+    { id: 'fire',     label: 'Fire',     role: 'Suppression and rescue',    color: '#b0603f', visible: true },
+    { id: 'ems',      label: 'EMS',      role: 'Medical response',          color: '#5f9c82', visible: true },
+    { id: 'dispatch', label: 'Dispatch', role: 'Radio coordination',        color: '#9188b8', visible: true },
+    { id: 'dmv',      label: 'DMV',      role: 'Records and licensing',     color: '#a89a5f', visible: true },
+    { id: 'law',      label: 'Law',      role: 'Legal counsel',             color: '#a878a0', visible: true },
+    { id: 'admin',    label: 'Admin',    role: 'Server operations',         color: '#8b929c', visible: true }
+];
+
+const THEME_DEFAULTS = {
+    accent: '#e2a33d',
+    displayFont: 'Barlow Condensed'
+};
+
+const DISPLAY_FONTS = ['Barlow Condensed', 'IBM Plex Sans'];
+
+function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+function normalizeDepartments(list) {
+    if (!Array.isArray(list)) { return clone(DEPARTMENT_DEFAULTS); }
+    const seen = {};
+    const out = [];
+    list.slice(0, 32).forEach(function (item) {
+        if (!item || typeof item !== 'object') { return; }
+        const id = String(item.id || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 20);
+        const label = String(item.label || '').trim().slice(0, 30);
+        if (!id || !label || seen[id]) { return; }
+        seen[id] = true;
+        const color = /^#[0-9a-fA-F]{6}$/.test(String(item.color || '')) ? String(item.color).toLowerCase() : '#8b929c';
+        out.push({
+            id: id,
+            label: label,
+            role: String(item.role || '').trim().slice(0, 60),
+            color: color,
+            visible: item.visible !== false
+        });
+    });
+    return out.length ? out : clone(DEPARTMENT_DEFAULTS);
+}
+
+function normalizeTheme(theme) {
+    const t = theme && typeof theme === 'object' ? theme : {};
+    return {
+        accent: /^#[0-9a-fA-F]{6}$/.test(String(t.accent || '')) ? String(t.accent).toLowerCase() : THEME_DEFAULTS.accent,
+        displayFont: DISPLAY_FONTS.indexOf(t.displayFont) >= 0 ? t.displayFont : THEME_DEFAULTS.displayFont
+    };
+}
+
 function pick(obj, keys) {
     const out = {};
     keys.forEach(function (k) {
@@ -41,6 +93,11 @@ function pick(obj, keys) {
 
 const sse = require(path.join(BASE_DIR, 'server', 'sse.js'));
 const store = require(path.join(BASE_DIR, 'server', 'state.js'));
+const admin = require(path.join(BASE_DIR, 'server', 'admin.js'))(path.join(BASE_DIR, '..', 'config', 'admin.json'));
+
+// 管理员会话：内存保存，12 小时过期，通过 HttpOnly Cookie 携带
+const sessions = new Map();
+const SESSION_TTL = 12 * 60 * 60 * 1000;
 
 const API_DIR = path.join(BASE_DIR, 'api');
 const routes = [];
@@ -50,12 +107,15 @@ fs.readdirSync(API_DIR).forEach(function (file) {
 });
 
 function matchRoute(method, pathname) {
+    let prefixHandler = null;
     for (let i = 0; i < routes.length; i++) {
-        if (routes[i].method === method && routes[i].path === pathname) {
-            return routes[i].handler;
+        const r = routes[i];
+        if (r.prefix && pathname.startsWith(r.prefix)) { prefixHandler = r.handler; continue; }
+        if (r.method === method && r.path === pathname) {
+            return function (req, res, ctx) { return r.handler(req, res, ctx, pathname); };
         }
     }
-    return null;
+    return prefixHandler ? function (req, res, ctx) { return prefixHandler(req, res, ctx, pathname); } : null;
 }
 
 // 静态资源：/ → 页面目录，/styles、/scripts、/loader、/media 各自映射到同名文件夹
@@ -90,6 +150,9 @@ const MIME = {
 function resolveFile(pathname) {
     if (pathname === '/') {
         return path.join(BASE_DIR, 'pages', 'index.html');
+    }
+    if (pathname === '/admin' || pathname === '/admin/') {
+        return path.join(BASE_DIR, 'pages', 'admin.html');
     }
     for (const prefix in STATIC_DIRS) {
         if (!pathname.startsWith(prefix)) { continue; }
@@ -143,22 +206,81 @@ const ctx = {
     config,
     store,
     sse,
-    // 公开配置：社区信息 + 底栏/循环指示可编辑项
+    admin,
+    // 公开配置：社区信息 + 主题 + 部门 + 底栏/循环指示可编辑项
     publicConfig() {
         return {
             community: config.community || {},
             discordUrl: config.discordUrl || '#',
             connectUrl: config.connectUrl || '',
+            theme: normalizeTheme(config.theme),
+            departments: normalizeDepartments(config.departments),
             portal: Object.assign({}, PORTAL_DEFAULTS, config.portal || {})
         };
+    },
+    // 管理员后台读取的完整可编辑配置（省略同步密钥）
+    editableConfig() {
+        const pub = ctx.publicConfig();
+        return {
+            community: pub.community,
+            discordUrl: pub.discordUrl,
+            connectUrl: pub.connectUrl,
+            theme: pub.theme,
+            departments: pub.departments,
+            portal: pub.portal
+        };
+    },
+    sessions: {
+        create(accountId) {
+            const token = crypto.randomBytes(24).toString('hex');
+            sessions.set(token, { accountId: accountId, expires: Date.now() + SESSION_TTL });
+            return token;
+        },
+        get(token) {
+            const s = sessions.get(token);
+            if (!s) { return null; }
+            if (s.expires < Date.now()) { sessions.delete(token); return null; }
+            return s;
+        },
+        destroy(token) { sessions.delete(token); },
+        clear() { sessions.clear(); }
+    },
+    // 删除社区：容器地址/端口/同步密钥保留，其余恢复默认
+    resetConfig() {
+        const fresh = {
+            host: config.host,
+            port: config.port,
+            syncToken: config.syncToken,
+            community: { name: 'San Diego', logo: '/media/images/server-logo.webp', id: 't3-community' },
+            discordUrl: '#',
+            connectUrl: '',
+            theme: clone(THEME_DEFAULTS),
+            departments: clone(DEPARTMENT_DEFAULTS),
+            portal: clone(PORTAL_DEFAULTS)
+        };
+        Object.keys(config).forEach(function (k) { delete config[k]; });
+        Object.assign(config, fresh);
+        lastRawConfig = JSON.stringify(config, null, 4) + '\n';
+        fs.writeFileSync(configPath, lastRawConfig);
+        return ctx.publicConfig();
     },
     // 合并管理员提交的局部修改：只接受白名单字段，写回 website.json 立即生效
     saveConfig(patch) {
         if (patch.community && typeof patch.community === 'object') {
-            config.community = Object.assign({}, config.community, pick(patch.community, ['name', 'logo']));
+            const c = Object.assign({}, config.community, pick(patch.community, ['name', 'logo', 'id']));
+            c.name = String(c.name || '').trim().slice(0, 40);
+            c.logo = String(c.logo || '').trim().slice(0, 300);
+            c.id = String(c.id || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+            config.community = c;
         }
         if (typeof patch.discordUrl === 'string') {
-            config.discordUrl = patch.discordUrl;
+            config.discordUrl = patch.discordUrl.trim().slice(0, 300);
+        }
+        if (patch.theme && typeof patch.theme === 'object') {
+            config.theme = normalizeTheme(Object.assign({}, normalizeTheme(config.theme), patch.theme));
+        }
+        if (Array.isArray(patch.departments)) {
+            config.departments = normalizeDepartments(patch.departments);
         }
         if (patch.portal && typeof patch.portal === 'object') {
             const next = Object.assign({}, PORTAL_DEFAULTS, config.portal || {}, pick(patch.portal, Object.keys(PORTAL_DEFAULTS)));
@@ -210,7 +332,7 @@ const server = http.createServer(function (req, res) {
 
     const handler = matchRoute(req.method, pathname);
     if (handler) {
-        return handler(req, res, ctx);
+        return handler(req, res, ctx, pathname);
     }
 
     serveStatic(pathname, req, res);

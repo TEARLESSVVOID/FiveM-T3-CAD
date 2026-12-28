@@ -1,7 +1,7 @@
 // 页面文字更新：全部短句、无感叹号
 // 数据新鲜度以服务端 updatedAt 为准，超过 20 秒未更新一律如实显示 Waiting，不展示过期数字
 // 底栏文案、按钮与循环指示显隐均由 config.portal 驱动，后期可在管理员页面修改
-import { DEPARTMENTS } from './departments.js';
+import { getDepartments } from './departments.js';
 import { updateBadges } from './cards.js';
 
 const PORTAL_DEFAULTS = {
@@ -46,9 +46,19 @@ function applyBackground(p) {
     }
 }
 
+// 主题：管理员在后台修改强调色与标题字体后立即生效
+function applyTheme(theme) {
+    const t = theme || {};
+    const accent = /^#[0-9a-fA-F]{6}$/.test(t.accent || '') ? t.accent : '#e2a33d';
+    const display = t.displayFont === 'IBM Plex Sans' ? 'IBM Plex Sans' : 'Barlow Condensed';
+    document.documentElement.style.setProperty('--accent', accent);
+    document.documentElement.style.setProperty('--font-display', '"' + display + '", "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", sans-serif');
+}
+
 export function applyCommunity(cfg) {
     const community = cfg.community || {};
     portal = Object.assign({}, PORTAL_DEFAULTS, cfg.portal || {});
+    applyTheme(cfg.theme);
 
     document.getElementById('communityName').textContent = community.name || '';
     document.title = community.name ? community.name + ' CAD' : 'T3 CAD';
@@ -123,8 +133,9 @@ function renderRoster(players) {
     rosterKey = key;
     box.innerHTML = '';
     (players || []).forEach(function (p) {
+        const list = getDepartments();
         const id = (p && p.department) || 'civilian';
-        const dept = DEPARTMENTS.find(function (d) { return d.id === id; }) || DEPARTMENTS[0];
+        const dept = list.find(function (d) { return d.id === id; }) || list[0];
         const chip = document.createElement('span');
         chip.className = 'player-chip';
         chip.innerHTML = '<i style="background:' + dept.color + '"></i>';

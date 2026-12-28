@@ -33,6 +33,10 @@ T3 CAD is a set of standalone FiveM resources that together form a community CAD
 
 <p align="center"><sub>T3-Core — community portal with live server state over Server-Sent Events</sub></p>
 
+![T3-Core admin console](docs/preview/website-admin.png)
+
+<p align="center"><sub>T3-Core — admin console at <code>/admin</code>: personnel, customization, records and system sections</sub></p>
+
 ![T3-Tablet shell](docs/preview/tablet-shell.png)
 
 <p align="center"><sub>T3-Tablet — the tablet border and screen area, with the embedded URL left blank until integration is complete</sub></p>
@@ -72,9 +76,11 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
 ### Highlights
 
 - **Runs inside FiveM** — `fxmanifest.lua` declares `node_version '22'` and loads `website/server.js` as a server script. No external process, no `package.json`, no `node_modules`.
-- **Configuration-driven** — `config/website.json` defines `host`, `port`, `syncToken`, community name and connect URL.
+- **Configuration-driven** — `config/website.json` defines `host`, `port`, `syncToken`, community name, theme, departments and portal copy.
+- **Admin console** — `GET /admin` ships with login-protected sections for Personnel & Access, Customization, Records & Codes and System: accounts, permission keys, departments, theme, login screen, call types, unit statuses, sounds, 10-codes, penal codes, record templates, addresses, search types, logs and danger-zone tools. Every change hot-reloads the portal over SSE.
 - **Real-time sync** — browsers subscribe to `GET /api/events` (SSE); the server pushes updates within milliseconds.
-- **State ingestion API** — game resources or automation can `POST /api/state` with the `x-t3-token` header to update the live player list and server status.
+- **State ingestion API** — game resources or automation can `POST /api/state` with the `x-t3-token` header (sync token or a permission key created in the admin console) to update the live player list and server status.
+- **Free and open source** — no license tiers, no metered features and no external services.
 - **Clean, plain folder layout** — `pages`, `styles`, `scripts`, `api`, `server` and `media/{images,videos,fonts}` are self-explanatory and easy to extend.
 - **Graceful shutdown** — `onResourceStop` closes SSE connections and the HTTP server when the resource stops.
 
@@ -85,11 +91,13 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
     "host": "0.0.0.0",
     "port": 3000,
     "syncToken": "t3-local-dev-token",
-    "community": {
-        "name": "San Diego",
-        "tagline": "A T3 CAD Community"
-    },
-    "connectUrl": "#"
+    "community": { "name": "San Diego", "logo": "/media/images/server-logo.webp", "id": "t3-community" },
+    "discordUrl": "#",
+    "theme": { "accent": "#e2a33d", "displayFont": "Barlow Condensed" },
+    "departments": [
+        { "id": "civilian", "label": "Civilian", "role": "General public", "color": "#8f9463", "visible": true }
+    ],
+    "portal": { "joinLabel": "Join Discord", "showRoster": true }
 }
 ```
 
@@ -98,9 +106,15 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
 | `host` | Address the website binds to (`0.0.0.0` listens on all interfaces) |
 | `port` | Port the website listens on |
 | `syncToken` | Shared secret required by `POST /api/state` |
-| `community.name` | Community name shown in the portal |
-| `community.tagline` | Subtitle under the community name |
-| `connectUrl` | Target of the "join server" button |
+| `community.name` / `community.logo` / `community.id` | Community identity shown in the portal and admin console |
+| `discordUrl` | Target of the portal join button |
+| `theme` | Accent color and display font; editable in the admin console with instant portal sync |
+| `departments` | Carousel cards and `/dept` game values; editable in the admin console |
+| `portal` | Portal copy, layout toggles, background image, tint and shade |
+
+Admin data (accounts, permission keys, status codes, record templates, logs) lives in `config/admin.json` and is managed from the admin console. The first-run account is `admin` / `t3admin` — change it under Personnel & Access → Accounts.
+
+The game-side roster helper in `integrations/roster.lua` reads `departments` and `community.name` from `website.json`, collects online players (`/dept <id>` sets a player's department) and pushes them to `POST /api/state` every 10 seconds.
 
 ### API
 
@@ -109,7 +123,15 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
 | `GET` | `/api/events` | Server-Sent Events stream of the current state |
 | `GET` | `/api/state` | Returns the latest state snapshot |
 | `POST` | `/api/state` | Replaces the state; requires `x-t3-token` |
-| `GET` | `/api/config` | Public community configuration |
+| `GET` | `/api/config` | Public community configuration (community, theme, departments, portal) |
+| `GET` | `/admin` | Admin console (session cookie after sign-in) |
+| `POST` | `/api/admin/login` | Sign in with a community account; sets an HttpOnly session cookie |
+| `GET` | `/api/admin/data` | Full editable configuration and admin datasets |
+| `POST` | `/api/admin/config` | Update community, theme, departments, portal copy (broadcasts over SSE) |
+| `POST` | `/api/admin/account/save` · `/account/delete` | Create, update or remove accounts |
+| `POST` | `/api/admin/key/create` · `/key/delete` | Create or revoke permission keys |
+| `POST` | `/api/admin/collection` | Save a dataset: unit statuses, call types, 10-codes, penal codes, addresses, search types, record templates, quick links, quick intelligence, soundboard, automation, unit identifiers, unit groups, limits |
+| `POST` | `/api/admin/danger/wipe` · `/transfer` · `/delete` | Wipe datasets, transfer ownership, reset the community |
 
 Push state from the game server or any script:
 
@@ -132,15 +154,16 @@ curl -X POST http://127.0.0.1:3000/api/state \
 T3-Core/
 ├── fxmanifest.lua          # node_version '22' + website/server.js
 ├── config/
-│   └── website.json        # Host, port, sync token, community info
-├── integrations/           # Reserved for resource-to-core integrations
+│   ├── website.json        # Host, port, sync token, community, theme, departments, portal
+│   └── admin.json          # Accounts, keys, codes, records, logs (managed in /admin)
+├── integrations/           # roster.lua pushes online players to /api/state
 └── website/
     ├── server.js           # HTTP server, static routing, API scanning
-    ├── server/             # sse.js, state.js
-    ├── api/                # Auto-registered route modules
-    ├── pages/              # index.html
-    ├── styles/             # base.css, topbar.css, portal.css
-    ├── scripts/            # ES modules for the portal front end
+    ├── server/             # sse.js, state.js, admin.js
+    ├── api/                # Auto-registered route modules (config, state, admin)
+    ├── pages/              # index.html, admin.html
+    ├── styles/             # base.css, topbar.css, portal.css, admin.css
+    ├── scripts/            # shared portal modules + scripts/admin/ console modules
     └── media/
         ├── images/
         ├── videos/
@@ -236,7 +259,7 @@ ensure T3-Notice
 ```
 
 3. Edit `T3-Core/config/website.json` to set your host, port and community details.
-4. Restart the server and open the portal at `http://<your-host>:<port>/`.
+4. Restart the server and open the portal at `http://<your-host>:<port>/` — the admin console is at `http://<your-host>:<port>/admin`.
 
 For local development without FiveM, run the website directly with Node.js 22:
 
@@ -249,11 +272,12 @@ node T3-Core/website/server.js
 T3 CAD is still being built. Planned work includes:
 
 - [ ] Wire T3-Tablet to the T3-Core portal via `EMBED_URL`
-- [ ] Add game-server state collection and push it to `POST /api/state`
+- [x] Add game-server state collection and push it to `POST /api/state`
 - [ ] Build `T3-Core/integrations` modules for idcard, tablet and notices
 - [ ] Connect T3-idcard status messages to T3-Notice
 - [ ] Expand portal pages beyond the community landing page
-- [ ] Add authentication for the web portal
+- [x] Add authentication for the web portal (`/admin` accounts, sessions and permission keys)
+- [ ] Connect CAD dispatch screens to the admin-managed call types, statuses and record templates
 
 ## Tech Stack
 

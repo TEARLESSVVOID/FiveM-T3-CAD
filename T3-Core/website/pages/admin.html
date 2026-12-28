@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin — T3 CAD</title>
+    <link rel="preload" href="/media/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/media/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/media/fonts/plex-sans-500.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/media/fonts/plex-mono-400.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/styles/base.css">
+    <link rel="stylesheet" href="/styles/topbar.css">
+    <link rel="stylesheet" href="/styles/admin.css">
+</head>
+<body class="admin-body">
+    <!-- 登录视图 -->
+    <section class="login-view" id="loginView" hidden>
+        <div class="login-backdrop" aria-hidden="true"></div>
+        <form class="login-card" id="loginForm" autocomplete="off">
+            <div class="login-brand">
+                <img class="login-logo" id="loginLogo" src="/media/images/server-logo.webp" alt="" width="46" height="46">
+                <div>
+                    <div class="login-community" id="loginCommunity">T3 CAD</div>
+                    <div class="login-kicker">Admin console</div>
+                </div>
+            </div>
+            <div class="login-fields">
+                <label class="field">
+                    <span class="field-label">Username</span>
+                    <input class="input" id="loginUser" name="username" type="text" autocomplete="username" required>
+                </label>
+                <label class="field">
+                    <span class="field-label">Password</span>
+                    <input class="input" id="loginPass" name="password" type="password" autocomplete="current-password" required>
+                </label>
+            </div>
+            <p class="login-error" id="loginError" hidden></p>
+            <button class="btn btn-primary login-submit" id="loginSubmit" type="submit">Sign in</button>
+            <p class="login-hint">First run account: <b>admin</b> / <b>t3admin</b> — change it in Personnel &amp; Access.</p>
+            <a class="login-back" href="/">Back to portal</a>
+        </form>
+    </section>
+
+    <!-- 管理界面 -->
+    <div class="admin-shell" id="appView" hidden>
+        <header class="topbar admin-topbar">
+            <div class="topbar-left">
+                <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Toggle navigation"></button>
+                <a class="brand" href="/">
+                    <img class="brand-logo" id="brandLogo" src="/media/images/server-logo.webp" alt="" width="32" height="32">
+                    <span class="brand-word" id="brandWord">T3 CAD</span>
+                </a>
+            </div>
+            <div class="account-menu">
+                <button class="account-btn" id="accountBtn" type="button" aria-haspopup="true" aria-expanded="false">
+                    <span id="accountName">Account</span>
+                </button>
+                <div class="account-drop" id="accountDrop" hidden>
+                    <div class="account-meta">
+                        <span class="account-meta-label">Signed in as</span>
+                        <b id="accountUser"></b>
+                        <span class="role-badge" id="accountRole"></span>
+                    </div>
+                    <a class="drop-item" href="/">
+                        <span>Open portal</span>
+                    </a>
+                    <button class="drop-item" id="logoutBtn" type="button">
+                        <span>Sign out</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <div class="admin-layout">
+            <div class="sidebar-scrim" id="sidebarScrim" hidden></div>
+            <aside class="sidebar" id="sidebar">
+                <nav class="side-nav" id="sideNav" aria-label="Admin sections"></nav>
+                <div class="side-foot" id="sideFoot"></div>
+            </aside>
+            <main class="admin-main" id="adminMain" tabindex="-1"></main>
+        </div>
+    </div>
+
+    <div class="toast-stack" id="toasts" aria-live="polite"></div>
+    <div class="modal-root" id="modalRoot" hidden></div>
+
+    <script type="module" src="/scripts/admin/app.js"></script>
+</body>
+</html>

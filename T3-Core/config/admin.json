@@ -1,0 +1,349 @@
+{
+    "version": 1,
+    "ownerId": "acc_59c8aefe",
+    "accounts": [
+        {
+            "id": "acc_59c8aefe",
+            "username": "admin",
+            "displayName": "Administrator",
+            "unit": "A-01",
+            "role": "owner",
+            "passwordHash": "e41a47717a97c8dfd99c2f34d05d2e7142d650995e71ffbcfbbed35cced51402",
+            "salt": "b64807ac9b0b4a9e203519ce324a849f",
+            "disabled": false,
+            "createdAt": 1798485249951,
+            "lastLogin": 1798485270730
+        }
+    ],
+    "keys": [],
+    "unitIdentifiers": [
+        {
+            "id": "uid_3999ec03",
+            "label": "Badge Number",
+            "type": "number",
+            "required": true
+        },
+        {
+            "id": "uid_41260e85",
+            "label": "Callsign",
+            "type": "text",
+            "required": true
+        }
+    ],
+    "unitGroups": [],
+    "limits": {
+        "maxAccounts": 25,
+        "maxDepartments": 16,
+        "maxRecords": 500,
+        "requireApproval": false
+    },
+    "unitStatuses": [
+        {
+            "id": "us_acdcf902",
+            "code": "10-8",
+            "label": "Available",
+            "color": "#5f9c82",
+            "default": true
+        },
+        {
+            "id": "us_573b7361",
+            "code": "10-6",
+            "label": "Busy",
+            "color": "#a89a5f",
+            "default": false
+        },
+        {
+            "id": "us_96eb93c9",
+            "code": "10-7",
+            "label": "Out of Service",
+            "color": "#8b929c",
+            "default": false
+        },
+        {
+            "id": "us_7657c484",
+            "code": "CODE 6",
+            "label": "Investigating",
+            "color": "#5f7ea8",
+            "default": false
+        },
+        {
+            "id": "us_805bf109",
+            "code": "CODE 4",
+            "label": "No Further Action",
+            "color": "#6b717c",
+            "default": false
+        }
+    ],
+    "callTypes": [
+        {
+            "id": "ct_f6b6bf4a",
+            "code": "911",
+            "label": "911 Hang-up",
+            "priority": "high",
+            "color": "#b0603f"
+        },
+        {
+            "id": "ct_7f86c45a",
+            "code": "TC",
+            "label": "Traffic Collision",
+            "priority": "medium",
+            "color": "#a89a5f"
+        },
+        {
+            "id": "ct_ad4ef94d",
+            "code": "TS",
+            "label": "Traffic Stop",
+            "priority": "low",
+            "color": "#5f7ea8"
+        },
+        {
+            "id": "ct_0a18e97b",
+            "code": "DOM",
+            "label": "Domestic Disturbance",
+            "priority": "high",
+            "color": "#b0603f"
+        },
+        {
+            "id": "ct_06f33d83",
+            "code": "MED",
+            "label": "Medical Emergency",
+            "priority": "high",
+            "color": "#5f9c82"
+        },
+        {
+            "id": "ct_f4edd58f",
+            "code": "ALM",
+            "label": "Fire Alarm",
+            "priority": "medium",
+            "color": "#b0603f"
+        },
+        {
+            "id": "ct_3526715f",
+            "code": "WEL",
+            "label": "Welfare Check",
+            "priority": "low",
+            "color": "#9188b8"
+        }
+    ],
+    "quickLinks": [],
+    "automations": [
+        {
+            "id": "au_4f59ce63",
+            "name": "Broadcast new calls",
+            "trigger": "call_created",
+            "action": "notify_dispatch",
+            "target": "dispatch",
+            "enabled": true
+        }
+    ],
+    "sounds": {
+        "enabled": true,
+        "volume": 0.6,
+        "events": {
+            "call": "chime",
+            "message": "ping",
+            "alert": "alert"
+        }
+    },
+    "soundboard": [
+        {
+            "id": "sb_98c3031a",
+            "label": "Dispatch Beep",
+            "tone": "beep"
+        },
+        {
+            "id": "sb_28c51669",
+            "label": "Attention",
+            "tone": "alert"
+        },
+        {
+            "id": "sb_9340e37f",
+            "label": "Chime",
+            "tone": "chime"
+        },
+        {
+            "id": "sb_525d9c78",
+            "label": "Ping",
+            "tone": "ping"
+        }
+    ],
+    "quickIntel": [
+        {
+            "id": "qi_8eca8d45",
+            "label": "Traffic stop",
+            "text": "Unit out on a traffic stop. Plate and location to follow."
+        },
+        {
+            "id": "qi_ea9e6715",
+            "label": "Backup request",
+            "text": "Requesting additional units to my location, code 3."
+        }
+    ],
+    "tenCodes": [
+        {
+            "id": "tc_a17e1ff5",
+            "code": "10-4",
+            "meaning": "Acknowledged"
+        },
+        {
+            "id": "tc_18f77154",
+            "code": "10-20",
+            "meaning": "Location"
+        },
+        {
+            "id": "tc_bebae176",
+            "code": "10-22",
+            "meaning": "Disregard"
+        },
+        {
+            "id": "tc_daef17b2",
+            "code": "10-50",
+            "meaning": "Traffic collision"
+        },
+        {
+            "id": "tc_8ced1d9d",
+            "code": "10-97",
+            "meaning": "Arrived on scene"
+        },
+        {
+            "id": "tc_ba5754bb",
+            "code": "10-99",
+            "meaning": "Wanted or stolen"
+        }
+    ],
+    "penalCodes": [
+        {
+            "id": "pc_f69b63b3",
+            "code": "PC 459",
+            "title": "Burglary",
+            "cls": "Felony",
+            "fine": 5000,
+            "jailMonths": 36,
+            "description": "Unlawful entry into a structure with intent to commit a crime."
+        },
+        {
+            "id": "pc_c01aba3d",
+            "code": "VC 22350",
+            "title": "Basic Speed Law",
+            "cls": "Infraction",
+            "fine": 250,
+            "jailMonths": 0,
+            "description": "Driving at a speed unsafe for current conditions."
+        },
+        {
+            "id": "pc_591bb5cd",
+            "code": "PC 240",
+            "title": "Assault",
+            "cls": "Misdemeanor",
+            "fine": 1500,
+            "jailMonths": 6,
+            "description": "Unlawful attempt to injure another person."
+        }
+    ],
+    "addresses": [
+        {
+            "id": "ad_e7492d01",
+            "street": "1400 Imperial Ave",
+            "city": "San Diego",
+            "postal": "92101",
+            "zone": "Central"
+        },
+        {
+            "id": "ad_3a21021e",
+            "street": "100 Park Blvd",
+            "city": "San Diego",
+            "postal": "92101",
+            "zone": "Central"
+        }
+    ],
+    "searchTypes": [
+        {
+            "id": "st_c5c22ff7",
+            "label": "Person",
+            "fields": [
+                "name",
+                "dob",
+                "license"
+            ]
+        },
+        {
+            "id": "st_49524357",
+            "label": "Vehicle",
+            "fields": [
+                "plate",
+                "vin",
+                "make",
+                "model"
+            ]
+        },
+        {
+            "id": "st_fb2ef319",
+            "label": "Address",
+            "fields": [
+                "street",
+                "city",
+                "postal"
+            ]
+        }
+    ],
+    "recordTemplates": [
+        {
+            "id": "rt_58a20ee8",
+            "name": "Incident Report",
+            "fields": [
+                {
+                    "key": "summary",
+                    "label": "Summary",
+                    "type": "textarea"
+                },
+                {
+                    "key": "location",
+                    "label": "Location",
+                    "type": "text"
+                },
+                {
+                    "key": "involved",
+                    "label": "Involved Parties",
+                    "type": "text"
+                }
+            ]
+        },
+        {
+            "id": "rt_df8f3c21",
+            "name": "Field Interview",
+            "fields": [
+                {
+                    "key": "subject",
+                    "label": "Subject",
+                    "type": "text"
+                },
+                {
+                    "key": "notes",
+                    "label": "Notes",
+                    "type": "textarea"
+                }
+            ]
+        }
+    ],
+    "ai": {
+        "enabled": false,
+        "requests": 0,
+        "tokens": 0
+    },
+    "logs": [
+        {
+            "id": "log_4c5602b1",
+            "time": 1798485270731,
+            "actor": "admin",
+            "action": "account.login",
+            "detail": "Signed in to admin"
+        },
+        {
+            "id": "log_52e015fe",
+            "time": 1798485249951,
+            "actor": "system",
+            "action": "community.create",
+            "detail": "Community initialized"
+        }
+    ]
+}

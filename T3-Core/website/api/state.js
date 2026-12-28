@@ -13,7 +13,8 @@ module.exports = [
         path: '/api/state',
         handler(req, res, ctx) {
             ctx.readBody(req).then(function (body) {
-                if (req.headers['x-t3-token'] !== ctx.config.syncToken) {
+                const token = req.headers['x-t3-token'];
+                if (token !== ctx.config.syncToken && !ctx.admin.verifyKey(token)) {
                     return ctx.sendJson(res, 401, { error: 'unauthorized' });
                 }
                 let data;
