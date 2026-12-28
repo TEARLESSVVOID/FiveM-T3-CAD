@@ -14,6 +14,8 @@
     function boot() {
         var screen = document.querySelector('.loader-screen');
         if (!screen) { return; }
+        // 标记脚本已接管，停用 CSS 兜底自动消失动画
+        screen.classList.add('is-active');
         var fill = screen.querySelector('.loader-fill');
         var stage = screen.querySelector('.loader-stage');
         document.body.classList.add('booting');

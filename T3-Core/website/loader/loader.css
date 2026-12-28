@@ -1,85 +1,130 @@
-/* 加载屏幕模块样式：独立于门户样式，仅作用于加载层自身 */
+/* 加载屏幕模块样式：独立于门户样式，仅作用于加载层自身。
+   注意：轮播卡片会被 looping.js 写入 100 以内的 z-index，
+   加载层必须使用更高层级才能盖住整屏。 */
 
-/* 核心首帧裁剪：核心 UI 就位前隐藏卡片人物与玩家名单（图片属第二阶段资源） */
-.booting .dept-art img {
-    visibility: hidden;
-}
-
+/* 首帧裁剪：核心 UI 就位前隐藏第二阶段资源（卡片人物图与玩家名单） */
+.booting .dept-art img,
 .booting .status-roster {
     visibility: hidden;
 }
 
-/* 加载层：盖住整屏，淡出后自动移除 */
+/* 加载层 */
 .loader-screen {
     position: fixed;
     inset: 0;
-    z-index: 100;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 22px;
-    background: #101114;
-    background-image: linear-gradient(rgba(16, 17, 20, 0.45), rgba(16, 17, 20, 0.45)), url("/media/images/portal-bg.webp");
+    z-index: 9999;
+    display: grid;
+    place-items: center;
+    background:
+        radial-gradient(1100px 700px at 18% 0%, rgba(28, 52, 84, 0.5), transparent 60%),
+        radial-gradient(900px 700px at 85% 100%, rgba(12, 62, 66, 0.55), transparent 62%),
+        linear-gradient(rgba(12, 13, 16, 0.55), rgba(12, 13, 16, 0.55)), url("/media/images/portal-bg.webp");
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
-    opacity: 1;
-    transition: opacity 0.55s cubic-bezier(0.3, 0.7, 0.4, 1);
+    transition: opacity 0.6s var(--ease, cubic-bezier(0.3, 0.7, 0.4, 1)), visibility 0.6s;
+}
+
+/* JS 失效兜底：loader.js 未运行时 6 秒后自动让出界面，绝不永久遮挡 */
+.loader-screen:not(.is-active) {
+    animation: loader-failsafe 6s linear forwards;
+}
+
+@keyframes loader-failsafe {
+    0%, 86% { opacity: 1; visibility: visible; }
+    100%    { opacity: 0; visibility: hidden; pointer-events: none; }
 }
 
 .loader-screen.is-done {
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
 }
 
-/* 中心徽记：复用服务器图标，脉冲呼吸 */
+.loader-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+}
+
+/* 徽记 + 旋转光环 */
+.loader-badge {
+    position: relative;
+    width: 84px;
+    height: 84px;
+    display: grid;
+    place-items: center;
+    animation: loader-in 0.6s var(--ease, cubic-bezier(0.3, 0.7, 0.4, 1)) backwards;
+}
+
+.loader-badge::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.09);
+    border-top-color: #e2a33d;
+    animation: loader-spin 1.15s linear infinite;
+}
+
 .loader-emblem {
-    width: 64px;
-    height: 64px;
+    width: 56px;
+    height: 56px;
     border-radius: 14px;
     object-fit: contain;
-    animation: loader-pulse 1.8s ease-in-out infinite;
+    background: rgba(255, 255, 255, 0.04);
+    animation: loader-pulse 2s ease-in-out infinite;
 }
 
-@keyframes loader-pulse {
-    0%, 100% { opacity: 0.55; transform: scale(0.96); }
-    50%      { opacity: 1;    transform: scale(1); }
-}
-
-/* 标题字 */
 .loader-word {
     font-family: "Barlow Condensed", sans-serif;
-    font-size: 26px;
+    font-size: 24px;
     font-weight: 600;
-    letter-spacing: 0.18em;
+    letter-spacing: 0.22em;
     text-transform: uppercase;
+    text-indent: 0.22em; /* 抵消末字母字距，保持视觉居中 */
     color: #e4e6ea;
     line-height: 1;
+    animation: loader-in 0.6s var(--ease, cubic-bezier(0.3, 0.7, 0.4, 1)) 0.12s backwards;
 }
 
-/* 进度条：细线轨道 + 指示光标，宽度由脚本写入 */
 .loader-track {
-    width: 220px;
+    width: 240px;
     height: 2px;
     border-radius: 1px;
-    background: rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.1);
     overflow: hidden;
+    animation: loader-in 0.6s var(--ease, cubic-bezier(0.3, 0.7, 0.4, 1)) 0.2s backwards;
 }
 
 .loader-fill {
     width: 0%;
     height: 100%;
     border-radius: 1px;
-    background: #e2a33d;
-    transition: width 0.3s cubic-bezier(0.3, 0.7, 0.4, 1);
+    background: linear-gradient(90deg, #e2a33d, #f0c27a);
+    transition: width 0.35s var(--ease, cubic-bezier(0.3, 0.7, 0.4, 1));
 }
 
-/* 阶段小字：mono，与底栏状态条同一语言 */
 .loader-stage {
     font-family: "IBM Plex Mono", monospace;
     font-size: 11px;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.1em;
     color: #9ba1ab;
     min-height: 1em;
+    animation: loader-in 0.6s var(--ease, cubic-bezier(0.3, 0.7, 0.4, 1)) 0.28s backwards;
+}
+
+@keyframes loader-in {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes loader-spin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes loader-pulse {
+    0%, 100% { opacity: 0.75; transform: scale(0.97); }
+    50%      { opacity: 1;    transform: scale(1); }
 }
