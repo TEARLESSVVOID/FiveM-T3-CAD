@@ -1,6 +1,7 @@
 import { DEPARTMENTS } from './departments.js';
+import { portraitSVG } from './portraits.js';
 
-// 名册卡：名称 + 职责 + 等宽在线计数，部门色只在侧标短杆上
+// 名册卡：人物插画 + 名称 + 箭头 + 等宽在班计数
 export function renderCards() {
     const track = document.getElementById('track');
     track.innerHTML = '';
@@ -9,7 +10,9 @@ export function renderCards() {
         card.className = 'dept';
         card.style.setProperty('--dept-color', dept.color);
         card.innerHTML = ''
-            + '<h2 class="dept-name">' + dept.label + '</h2>'
+            + '<div class="dept-art">' + portraitSVG(dept.id) + '</div>'
+            + '<header class="dept-head"><h2 class="dept-name">' + dept.label + '</h2>'
+            + '<svg class="dept-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></header>'
             + '<p class="dept-role">' + dept.role + '</p>'
             + '<span class="dept-count" id="badge-' + dept.id + '">0 on duty</span>';
         track.appendChild(card);

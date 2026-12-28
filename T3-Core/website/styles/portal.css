@@ -1,45 +1,40 @@
 .board {
     max-width: 1200px;
     margin: 0 auto;
-    padding: 48px 32px 40px;
+    padding: 40px 32px 40px;
 }
 
+/* 标题区：宣语在上，品牌行居中，与参考一致 */
 .board-head {
-    margin-bottom: 40px;
+    text-align: center;
+    margin-bottom: 36px;
 }
 
-.board-kicker {
-    margin: 0 0 6px;
+.board-tagline {
+    margin: 0 0 8px;
     font-size: 13px;
     color: var(--text-3);
+}
+
+.board-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.board-brand-word {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
 }
 
 .board-title {
     margin: 0;
-    font-size: 34px;
+    font-size: 20px;
     font-weight: 400;
-    letter-spacing: -0.01em;
-    line-height: 1.2;
 }
 
-.board-meta {
-    margin: 10px 0 0;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 13px;
-    color: var(--text-3);
-}
-
-.board-meta .mono {
-    color: var(--text-2);
-}
-
-.meta-sep {
-    color: var(--hairline-strong);
-}
-
-/* 部门名册：一行哑光卡，部门色只出现在 3px 侧标上 */
+/* 名册：横向滚动卡列 */
 .roster {
     overflow-x: auto;
     scrollbar-width: none;
@@ -56,21 +51,21 @@
 
 .roster-track {
     display: flex;
-    gap: 8px;
+    gap: 12px;
     width: max-content;
     padding: 4px;
 }
 
+/* 部门卡：插画在上，名称+箭头一行，职责与计数在下 */
 .dept {
     position: relative;
-    width: 168px;
-    padding: 16px 16px 18px;
-    min-height: 200px;
+    width: 172px;
     display: flex;
     flex-direction: column;
     background: var(--surface);
     border: 1px solid var(--hairline);
     border-radius: 12px;
+    overflow: hidden;
     text-align: left;
     color: inherit;
     cursor: pointer;
@@ -82,17 +77,30 @@
     border-color: var(--hairline-strong);
 }
 
-/* 部门色侧标：一枚 12x3 圆头短杆，仅此一处带色 */
-.dept::before {
-    content: "";
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    width: 12px;
-    height: 3px;
-    border-radius: 2px;
-    background: var(--dept-color, var(--text-3));
-    opacity: 0.9;
+.dept-art {
+    height: 150px;
+    margin: 6px 6px 0;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--surface-2);
+}
+
+.dept-art svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.25s var(--ease);
+}
+
+.dept:hover .dept-art svg {
+    transform: scale(1.04);
+}
+
+.dept-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px 0;
 }
 
 .dept-name {
@@ -101,14 +109,30 @@
     font-weight: 500;
 }
 
+.dept-arrow {
+    width: 13px;
+    height: 13px;
+    fill: none;
+    stroke: var(--text-3);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: stroke 0.15s var(--ease);
+}
+
+.dept:hover .dept-arrow {
+    stroke: var(--text-1);
+}
+
 .dept-role {
-    margin: 4px 0 0;
+    margin: 3px 0 0;
+    padding: 0 14px;
     font-size: 12.5px;
     color: var(--text-3);
 }
 
 .dept-count {
-    margin-top: auto;
+    padding: 10px 14px 14px;
     font-family: var(--font-mono);
     font-size: 12px;
     color: var(--text-3);
@@ -118,20 +142,121 @@
     color: var(--text-2);
 }
 
-/* 底部状态条：发丝线上下夹一行说明与一个动作 */
+/* 轮播控件：左右按钮 + 滑块 */
+.roster-ctrl {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 20px;
+}
+
+.ctrl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--hairline);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-2);
+    cursor: pointer;
+    transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+
+.ctrl-btn:hover {
+    background: var(--surface-2);
+    border-color: var(--hairline-strong);
+}
+
+.ctrl-btn svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.ctrl-slider {
+    width: 180px;
+    height: 3px;
+    appearance: none;
+    background: var(--hairline-strong);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+}
+
+.ctrl-slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--text-2);
+    border: none;
+    transition: background-color 0.15s var(--ease);
+}
+
+.ctrl-slider::-webkit-slider-thumb:hover {
+    background: var(--text-1);
+}
+
+.ctrl-slider::-moz-range-thumb {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--text-2);
+    border: none;
+}
+
+/* 底部状态条：左侧服务器说明，右侧 Join Discord */
 .board-foot {
     display: flex;
     align-items: center;
     gap: 16px;
-    margin-top: 40px;
-    padding: 16px 0 0;
-    border-top: 1px solid var(--hairline);
+    margin: 36px auto 0;
+    max-width: 860px;
+    padding: 14px 18px;
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
 }
 
 .foot-note {
     display: flex;
-    align-items: baseline;
-    gap: 10px;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.foot-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--hairline);
+    border-radius: 8px;
+    color: var(--text-2);
+    flex: none;
+}
+
+.foot-icon svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.foot-text {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
 }
 
@@ -153,45 +278,53 @@
     align-items: center;
     gap: 8px;
     margin-left: auto;
-    padding: 8px 14px;
+    padding: 9px 16px;
+    border: 1px solid var(--hairline-strong);
     border-radius: 8px;
-    background: var(--accent);
-    color: var(--on-accent);
+    background: var(--surface-2);
+    color: var(--text-1);
     font-size: 13px;
     font-weight: 500;
     text-decoration: none;
-    transition: filter 0.15s var(--ease);
+    flex: none;
+    transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
 }
 
 .foot-action:hover {
-    filter: brightness(1.08);
+    border-color: var(--text-3);
 }
 
 .foot-action svg {
-    width: 13px;
-    height: 13px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    width: 15px;
+    height: 15px;
+    fill: currentColor;
+    stroke: none;
 }
 
 @media (max-width: 760px) {
     .board {
-        padding: 32px 20px 28px;
-    }
-
-    .board-title {
-        font-size: 26px;
+        padding: 28px 16px;
     }
 
     .dept {
-        width: 148px;
-        min-height: 176px;
+        width: 150px;
+    }
+
+    .dept-art {
+        height: 128px;
+    }
+
+    .board-foot {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .foot-action {
+        justify-content: center;
+        margin-left: 0;
     }
 
     .topbar {
-        padding: 0 20px;
+        padding: 0 16px;
     }
 }

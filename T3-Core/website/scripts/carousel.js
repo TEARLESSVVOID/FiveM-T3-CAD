@@ -1,7 +1,48 @@
-// 轮播：按钮由卡片网格取代后仅保留拖拽与滚轮横滚
+// 轮播：按钮、滑块、拖拽与键盘横滚
 export function initRoster() {
     const roster = document.querySelector('.roster');
-    if (!roster) { return; }
+    const track = document.getElementById('track');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const slider = document.getElementById('slider');
+    if (!roster || !track) { return; }
+
+    const maxScroll = function () {
+        return Math.max(0, track.scrollWidth - roster.clientWidth);
+    };
+
+    const syncSlider = function () {
+        const max = maxScroll();
+        slider.value = max === 0 ? 0 : Math.round(roster.scrollLeft / max * 1000);
+        slider.disabled = max === 0;
+        prevBtn.disabled = roster.scrollLeft <= 0;
+        nextBtn.disabled = roster.scrollLeft >= max;
+    };
+
+    roster.addEventListener('scroll', syncSlider, { passive: true });
+    window.addEventListener('resize', syncSlider);
+
+    const step = function () {
+        const card = track.querySelector('.dept');
+        return card ? card.offsetWidth + 12 : 184;
+    };
+
+    prevBtn.addEventListener('click', function () {
+        roster.scrollBy({ left: -step(), behavior: 'smooth' });
+    });
+
+    nextBtn.addEventListener('click', function () {
+        roster.scrollBy({ left: step(), behavior: 'smooth' });
+    });
+
+    slider.addEventListener('input', function () {
+        roster.scrollLeft = Math.round(slider.value / 1000 * maxScroll());
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowLeft') { prevBtn.click(); }
+        if (e.key === 'ArrowRight') { nextBtn.click(); }
+    });
 
     let down = false;
     let startX = 0;
@@ -24,4 +65,6 @@ export function initRoster() {
         down = false;
         roster.classList.remove('dragging');
     });
+
+    syncSlider();
 }
