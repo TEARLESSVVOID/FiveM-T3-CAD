@@ -1,0 +1,65 @@
+T3 CAD License
+
+Copyright (c) 2026 TEARLESSVVOID
+
+This license applies to the T3 CAD project and all original source code,
+configuration, documentation and assets contained in this repository,
+unless a file states otherwise or is identified below as a third-party
+component.
+
+1. Permission to use
+
+   You are free to view, download, run, copy and modify this software for
+   personal, educational and non-commercial purposes, including on a
+   non-commercial FiveM server that you own or operate.
+
+2. Non-commercial restriction
+
+   You may not use this software, in whole or in part, for any commercial
+   purpose. This includes, without limitation: selling the software or
+   modified versions of it; offering it as a paid product, paid service or
+   paid hosting feature; placing it behind a paywall; bundling it with a
+   commercial offering; or using it on a server that charges for access,
+   subscriptions, perks or other monetized benefits directly tied to this
+   software. Commercial use requires prior written permission from the
+   copyright holder.
+
+3. No republishing or redistribution
+
+   You may not publish, republish, re-upload, redistribute, share, sublicense
+   or otherwise make available to third parties this software or any modified
+   version of it, in source or compiled form, without prior written permission
+   from the copyright holder. This includes public Git repositories, forums,
+   file hosting services, release archives and shared resource packs.
+   Modifications are permitted only for private use on your own server.
+
+4. Attribution and notices
+
+   You must keep this license file and all copyright notices intact in any
+   permitted copy of the software. You may not remove or alter notices that
+   attribute ownership of the original work.
+
+5. Third-party components
+
+   Third-party libraries or assets bundled with this repository (for example
+   Noty and jQuery in T3-Notice, or fonts and images obtained from external
+   sources) remain under their respective licenses. Nothing in this license
+   restricts rights granted by those licenses. Such components are listed in
+   their respective resource folders or source headers.
+
+6. Termination
+
+   Any use of this software that violates these terms is unauthorized and
+   immediately terminates the permissions granted by this license. Upon
+   termination you must stop using the software and delete all copies in
+   your possession.
+
+7. No warranty
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+   FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+   DEALINGS IN THE SOFTWARE.

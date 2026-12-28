@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>T3 CAD</title>
+    <link rel="stylesheet" href="/styles/base.css">
+    <link rel="stylesheet" href="/styles/topbar.css">
+    <link rel="stylesheet" href="/styles/portal.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-left">
+            <a class="brand" href="/">
+                <span class="brand-glyph" aria-hidden="true">T3</span>
+                <span class="brand-word">T3 CAD</span>
+            </a>
+        </div>
+        <div class="topbar-right">
+            <span class="sync-state" id="syncState">
+                <i class="sync-dot" aria-hidden="true"></i>
+                <span id="syncLabel">Connecting</span>
+            </span>
+        </div>
+    </header>
+
+    <main class="board">
+        <section class="board-head">
+            <p class="board-kicker" id="communityTagline"></p>
+            <h1 class="board-title" id="communityName"></h1>
+            <p class="board-meta">
+                <span class="mono" id="onlineCount">0 online</span>
+                <span class="meta-sep" aria-hidden="true">/</span>
+                <span id="serverName"></span>
+            </p>
+        </section>
+
+        <section class="roster" aria-label="Departments">
+            <div class="roster-track" id="track"></div>
+        </section>
+
+        <section class="board-foot">
+            <div class="foot-note">
+                <span class="foot-label">Server</span>
+                <span id="statusDetail">Waiting for sync</span>
+            </div>
+            <a class="foot-action" id="connectBtn" href="#">
+                Join server
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>
+            </a>
+        </section>
+    </main>
+
+    <script type="module" src="/scripts/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+:root {
+    /* 机构夜班中性色阶：近黑底、发丝线、三档文字 */
+    --bg: #101114;
+    --surface: #16181c;
+    --surface-2: #1c1f24;
+    --hairline: rgba(255, 255, 255, 0.08);
+    --hairline-strong: rgba(255, 255, 255, 0.14);
+    --text-1: #e4e6ea;
+    --text-2: #9ba1ab;
+    --text-3: #6b717c;
+    --accent: #e2a33d;
+    --on-accent: #1c1406;
+    --font-ui: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+    --ease: cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--text-1);
+    font-family: var(--font-ui);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+button {
+    font-family: inherit;
+}
+
+a {
+    color: inherit;
+}

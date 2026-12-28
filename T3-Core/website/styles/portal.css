@@ -1,0 +1,197 @@
+.board {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 48px 32px 40px;
+}
+
+.board-head {
+    margin-bottom: 40px;
+}
+
+.board-kicker {
+    margin: 0 0 6px;
+    font-size: 13px;
+    color: var(--text-3);
+}
+
+.board-title {
+    margin: 0;
+    font-size: 34px;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+}
+
+.board-meta {
+    margin: 10px 0 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--text-3);
+}
+
+.board-meta .mono {
+    color: var(--text-2);
+}
+
+.meta-sep {
+    color: var(--hairline-strong);
+}
+
+/* 部门名册：一行哑光卡，部门色只出现在 3px 侧标上 */
+.roster {
+    overflow-x: auto;
+    scrollbar-width: none;
+    cursor: grab;
+}
+
+.roster::-webkit-scrollbar {
+    display: none;
+}
+
+.roster.dragging {
+    cursor: grabbing;
+}
+
+.roster-track {
+    display: flex;
+    gap: 8px;
+    width: max-content;
+    padding: 4px;
+}
+
+.dept {
+    position: relative;
+    width: 168px;
+    padding: 16px 16px 18px;
+    min-height: 200px;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    text-align: left;
+    color: inherit;
+    cursor: pointer;
+    transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+
+.dept:hover {
+    background: var(--surface-2);
+    border-color: var(--hairline-strong);
+}
+
+/* 部门色侧标：一枚 12x3 圆头短杆，仅此一处带色 */
+.dept::before {
+    content: "";
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 12px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--dept-color, var(--text-3));
+    opacity: 0.9;
+}
+
+.dept-name {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.dept-role {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+    color: var(--text-3);
+}
+
+.dept-count {
+    margin-top: auto;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-3);
+}
+
+.dept-count.has-staff {
+    color: var(--text-2);
+}
+
+/* 底部状态条：发丝线上下夹一行说明与一个动作 */
+.board-foot {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 40px;
+    padding: 16px 0 0;
+    border-top: 1px solid var(--hairline);
+}
+
+.foot-note {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+}
+
+.foot-label {
+    font-size: 12px;
+    color: var(--text-3);
+}
+
+#statusDetail {
+    font-size: 13px;
+    color: var(--text-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.foot-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    padding: 8px 14px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: filter 0.15s var(--ease);
+}
+
+.foot-action:hover {
+    filter: brightness(1.08);
+}
+
+.foot-action svg {
+    width: 13px;
+    height: 13px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+@media (max-width: 760px) {
+    .board {
+        padding: 32px 20px 28px;
+    }
+
+    .board-title {
+        font-size: 26px;
+    }
+
+    .dept {
+        width: 148px;
+        min-height: 176px;
+    }
+
+    .topbar {
+        padding: 0 20px;
+    }
+}

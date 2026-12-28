@@ -1,0 +1,64 @@
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    padding: 0 32px;
+    border-bottom: 1px solid var(--hairline);
+}
+
+.topbar-left,
+.topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.brand {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 10px;
+    text-decoration: none;
+}
+
+.brand-glyph {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--text-2);
+    border: 1px solid var(--hairline-strong);
+    border-radius: 6px;
+    padding: 3px 7px;
+}
+
+.brand-word {
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+}
+
+/* 同步状态：等宽数字 + 一枚色点，唯一用色 */
+.sync-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-3);
+}
+
+.sync-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text-3);
+    transition: background-color 0.2s var(--ease);
+}
+
+.sync-state.on .sync-dot {
+    background: var(--accent);
+}
+
+.sync-state.on {
+    color: var(--text-2);
+}
