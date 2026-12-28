@@ -1,7 +1,7 @@
 // 各设置面板：外观、部门、账户、密钥、代码表、记录模板、日志与危险区域
-import { el, btn, input, textarea, select, check, colorField, rangeField, field, readForm, listEditor, playTone, confirmDialog } from './controls.js';
+import { el, btn, input, textarea, select, check, colorField, rangeField, field, readForm, listEditor, playTone, playSample, confirmDialog } from './controls.js';
 import { iconSvg } from './icons.js';
-import { findSection } from './schema.js';
+import { SECTIONS, findSection } from './schema.js';
 
 function clone(v) { return JSON.parse(JSON.stringify(v)); }
 
@@ -38,6 +38,111 @@ async function saveCollection(ctx, name, items) {
     const res = await ctx.request('collection', { name: name, items: items });
     ctx.applyCollection(name, res.value);
     ctx.toast('Saved');
+}
+
+function slugify(value, fallback) {
+    const out = String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    return out || (fallback || 'export');
+}
+
+function downloadText(name, text, mime) {
+    const blob = new Blob([text], { type: mime || 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = el('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+}
+
+function downloadJson(name, data) {
+    downloadText(name, JSON.stringify(data, null, 4), 'application/json');
+}
+
+function csvCell(value) {
+    const s = String(value === undefined || value === null ? '' : value);
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+function downloadCsv(name, header, rows) {
+    const lines = [header.join(',')].concat(rows.map(function (r) { return r.map(csvCell).join(','); }));
+    downloadText(name, lines.join('\r\n'), 'text/csv');
+}
+
+// 简单 CSV 解析：支持引号、转义引号与 CRLF
+function parseCsv(text) {
+    const src = String(text || '').replace(/^\uFEFF/, '');
+    const rows = [];
+    let row = [];
+    let cell = '';
+    let quoted = false;
+    for (let i = 0; i < src.length; i++) {
+        const ch = src[i];
+        if (quoted) {
+            if (ch === '"') {
+                if (src[i + 1] === '"') { cell += '"'; i++; }
+                else { quoted = false; }
+            } else { cell += ch; }
+        } else if (ch === '"') { quoted = true; }
+        else if (ch === ',') { row.push(cell); cell = ''; }
+        else if (ch === '\n' || ch === '\r') {
+            if (ch === '\r' && src[i + 1] === '\n') { i++; }
+            row.push(cell);
+            cell = '';
+            if (row.some(function (c) { return String(c).trim() !== ''; })) { rows.push(row); }
+            row = [];
+        } else { cell += ch; }
+    }
+    row.push(cell);
+    if (row.some(function (c) { return String(c).trim() !== ''; })) { rows.push(row); }
+    return rows;
+}
+
+function isJsonText(text) {
+    const trimmed = String(text || '').trim();
+    return trimmed.charAt(0) === '[' || trimmed.charAt(0) === '{';
+}
+
+function pickFile(accept, cb) {
+    const inp = el('input');
+    inp.type = 'file';
+    inp.accept = accept;
+    inp.style.display = 'none';
+    document.body.appendChild(inp);
+    inp.addEventListener('change', function () {
+        const file = inp.files && inp.files[0];
+        inp.remove();
+        if (!file) { return; }
+        const reader = new FileReader();
+        reader.onload = function () { cb(String(reader.result || ''), file.name || ''); };
+        reader.onerror = function () { cb('', file.name || ''); };
+        reader.readAsText(file);
+    });
+    inp.click();
+}
+
+// 带导入/导出按钮的数据工具栏，用于 10-Codes、Penal Codes 等可批量迁移的数据集
+function dataToolbar(onExportJson, onExportCsv, onImport) {
+    const bar = el('div', 'data-toolbar');
+    const e1 = btn('Export JSON', 'btn-ghost btn-sm', 'copy');
+    e1.addEventListener('click', onExportJson);
+    const e2 = btn('Export CSV', 'btn-ghost btn-sm', 'copy');
+    e2.addEventListener('click', onExportCsv);
+    const im = btn('Import JSON / CSV', 'btn-ghost btn-sm', 'plus');
+    im.addEventListener('click', function () { pickFile('.json,.csv,application/json,text/csv', onImport); });
+    bar.appendChild(e1);
+    bar.appendChild(e2);
+    bar.appendChild(im);
+    return bar;
+}
+
+async function saveImported(ctx, name, items, label) {
+    const res = await ctx.request('collection', { name: name, items: items });
+    ctx.applyCollection(name, res.value);
+    ctx.toast('Imported ' + items.length + ' ' + label);
+    await ctx.reload();
 }
 
 // 面板外框：返回按钮、标题、保存按钮与脏状态
@@ -327,7 +432,7 @@ function accountsPanel(ctx) {
     const p = frame(ctx, { title: 'Accounts', desc: 'Create accounts and manage their access.', icon: 'user' }, { readOnly: true });
 
     p.body.appendChild(card(
-        hint('Roles — admin: full access. moderator: content and codes. dispatcher: read and edit dispatch data. The community owner is changed only through Transfer ownership.')
+        hint('Admin sections control which parts of this console an account can open and change. Roles are starting presets — admin: all sections, moderator: customization and records, dispatcher: records. New accounts inherit their role preset; fine-tune each account below. The community owner always has full access and is changed only through Transfer ownership.')
     ));
 
     // 新建账户
@@ -394,13 +499,32 @@ function accountsPanel(ctx) {
         }
         c.appendChild(fields);
 
+        if (!isOwner) {
+            const perms = acc.permissions || [];
+            const permBox = el('div', 'account-perms');
+            permBox.appendChild(el('span', 'field-label', 'Admin sections'));
+            const permGrid = el('div', 'perm-grid');
+            SECTIONS.forEach(function (sec) {
+                permGrid.appendChild(check('perm_' + sec.id, sec.label, perms.indexOf(sec.id) >= 0));
+            });
+            permBox.appendChild(permGrid);
+            permBox.appendChild(el('p', 'field-hint', 'Checked sections can be opened and edited by this account. Owner always has full access.'));
+            c.appendChild(permBox);
+        }
+
         const actions = el('div', 'card-actions');
         const saveBtn = btn('Save', 'btn-primary', 'check');
         saveBtn.addEventListener('click', async function () {
             const data = readForm(c);
             if (!data.password) { delete data.password; }
             data.id = acc.id;
-            if (isOwner) { delete data.role; delete data.disabled; }
+            if (isOwner) {
+                delete data.role;
+                delete data.disabled;
+            } else {
+                data.permissions = SECTIONS.map(function (s) { return s.id; }).filter(function (id) { return !!data['perm_' + id]; });
+                SECTIONS.forEach(function (s) { delete data['perm_' + s.id]; });
+            }
             try {
                 await ctx.request('account/save', data);
                 ctx.toast('Account updated');
@@ -549,7 +673,8 @@ function limitsPanel(ctx) {
         grid2(
             field('Maximum accounts', input({ name: 'maxAccounts', type: 'number', value: lim.maxAccounts, min: 1, max: 200 })),
             field('Maximum departments', input({ name: 'maxDepartments', type: 'number', value: lim.maxDepartments, min: 1, max: 32 })),
-            field('Maximum records', input({ name: 'maxRecords', type: 'number', value: lim.maxRecords, min: 0, max: 5000 }), 'Combined total of codes, addresses, templates and custom records.')
+            field('Maximum records', input({ name: 'maxRecords', type: 'number', value: lim.maxRecords, min: 0, max: 5000 }), 'Combined total of codes, addresses, templates and custom records.'),
+            field('Civilian characters per user', input({ name: 'maxCivilianCharacters', type: 'number', value: lim.maxCivilianCharacters === undefined ? 2 : lim.maxCivilianCharacters, min: 0, max: 50 }), 'Cap on civilian characters each member can register. Set 0 for unlimited.')
         )
     );
     const cw = el('div', 'check-grid');
@@ -650,20 +775,24 @@ function soundboardPanel(ctx) {
     const p = frame(ctx, { title: 'Soundboard', desc: 'Tones dispatch can play on demand.', icon: 'volume' }, {
         onSave: async function () { await saveCollection(ctx, 'soundboard', editor.read()); }
     });
+    p.body.appendChild(card(hint('Leave Audio URL empty to use the built-in synthesized tone, or paste a direct audio link (.mp3 / .wav) or site path such as /media/tones/alert.mp3. Button color tags the tone across the CAD.')));
     const editor = listEditor({
         items: ctx.admin.soundboard || [],
         addLabel: 'Add tone',
-        blank: function () { return { label: '', tone: 'beep' }; },
+        blank: function () { return { label: '', tone: 'beep', url: '', color: '#8b929c' }; },
         fields: [
             { key: 'label', label: 'Label', placeholder: 'Dispatch Beep' },
-            { key: 'tone', label: 'Tone', type: 'select', options: TONE_OPTIONS.filter(function (t) { return t.value !== 'none'; }) }
+            { key: 'tone', label: 'Fallback tone', type: 'select', options: TONE_OPTIONS.filter(function (t) { return t.value !== 'none'; }) },
+            { key: 'url', label: 'Audio URL', placeholder: 'https://.../tone.mp3' },
+            { key: 'color', label: 'Button color', type: 'color' }
         ],
         rowExtra: function (actions, item, row) {
             const play = btn('', 'btn-ghost btn-sm', 'play');
             play.title = 'Play tone';
             play.addEventListener('click', function () {
                 const sel = row.querySelector('[data-name="tone"]');
-                playTone(sel ? sel.value : item.tone, 0.7);
+                const urlIn = row.querySelector('[data-name="url"]');
+                playSample(urlIn ? urlIn.value : item.url, sel ? sel.value : item.tone, 0.7);
             });
             actions.appendChild(play);
         }
@@ -749,7 +878,7 @@ function recordsPanel(ctx) {
             render();
         }
     });
-    p.body.appendChild(card(hint('Each template becomes a record type. Field keys are used in stored records and exports, labels appear on the form.')));
+    p.body.appendChild(card(hint('Each template becomes a record type. Field keys are used in stored records and exports, labels appear on the form. Flags control validation and record permissions: Required blocks empty saves, Read-only locks field edits, Supervisor only needs the supervisor permission, Limited edit lets other users change opted-in fields only, Show in lookup includes the field in search previews. Export templates as JSON to share them with other communities.')));
 
     const box = el('div', 'item-list');
     const fieldTypes = [
@@ -759,17 +888,29 @@ function recordsPanel(ctx) {
         { value: 'date', label: 'Date' },
         { value: 'checkbox', label: 'Checkbox' }
     ];
+    const flags = [
+        { key: 'required', label: 'Required' },
+        { key: 'readOnly', label: 'Read-only' },
+        { key: 'supervisorOnly', label: 'Supervisor only' },
+        { key: 'limitedEdit', label: 'Limited edit' },
+        { key: 'showInLookup', label: 'Show in lookup' }
+    ];
 
     function readTemplates() {
         return Array.from(box.querySelectorAll('.tpl')).map(function (cardEl) {
             const tpl = {
                 name: cardEl.querySelector('[data-name="name"]').value,
                 fields: Array.from(cardEl.querySelectorAll('.tpl-field')).map(function (fr) {
-                    return {
+                    const field = {
                         key: fr.querySelector('[data-name="key"]').value,
                         label: fr.querySelector('[data-name="label"]').value,
                         type: fr.querySelector('[data-name="type"]').value
                     };
+                    flags.forEach(function (flag) {
+                        const node = fr.querySelector('[data-name="' + flag.key + '"]');
+                        field[flag.key] = !!(node && node.checked);
+                    });
+                    return field;
                 })
             };
             if (cardEl.dataset.id) { tpl.id = cardEl.dataset.id; }
@@ -778,6 +919,38 @@ function recordsPanel(ctx) {
     }
 
     function sync() { list = readTemplates(); }
+
+    function markDirty() { box.dispatchEvent(new Event('input', { bubbles: true })); }
+
+    function normalizeTemplate(raw) {
+        const src = raw && typeof raw === 'object' ? raw : {};
+        const fieldsIn = Array.isArray(src.fields) ? src.fields : [];
+        const out = {
+            name: String(src.name || 'Imported template').slice(0, 60),
+            fields: fieldsIn.map(function (f) {
+                const item = f && typeof f === 'object' ? f : {};
+                const outField = {
+                    key: String(item.key || '').slice(0, 40),
+                    label: String(item.label || '').slice(0, 60),
+                    type: fieldTypes.some(function (t) { return t.value === item.type; }) ? item.type : 'text'
+                };
+                flags.forEach(function (flag) { outField[flag.key] = !!item[flag.key]; });
+                return outField;
+            }).filter(function (f) { return f.key || f.label; })
+        };
+        return out;
+    }
+
+    function exportTemplate(tpl) {
+        downloadJson(slugify(tpl.name, 'record-template') + '.json', {
+            name: tpl.name || '',
+            fields: (tpl.fields || []).map(function (f) {
+                const outField = { key: f.key || '', label: f.label || '', type: f.type || 'text' };
+                flags.forEach(function (flag) { if (f[flag.key]) { outField[flag.key] = true; } });
+                return outField;
+            })
+        });
+    }
 
     function fieldRow(f) {
         const row = el('div', 'tpl-field');
@@ -790,9 +963,14 @@ function recordsPanel(ctx) {
         rm.innerHTML = iconSvg('x', 14);
         rm.addEventListener('click', function () {
             row.remove();
-            box.dispatchEvent(new Event('input', { bubbles: true }));
+            markDirty();
         });
         row.appendChild(rm);
+        const flagWrap = el('div', 'tpl-flags');
+        flags.forEach(function (flag) {
+            flagWrap.appendChild(check(flag.key, flag.label, f[flag.key]));
+        });
+        row.appendChild(flagWrap);
         return row;
     }
 
@@ -804,7 +982,30 @@ function recordsPanel(ctx) {
             if (tpl.id) { cardEl.dataset.id = tpl.id; }
             const head = el('div', 'tpl-head');
             head.appendChild(input({ name: 'name', value: tpl.name || '', placeholder: 'Template name' }));
-            const del = btn('Delete template', 'btn-danger btn-sm', 'trash');
+            const exportBtn = btn('Export', 'btn-ghost btn-sm', 'copy');
+            exportBtn.title = 'Download this template as JSON';
+            exportBtn.addEventListener('click', function () {
+                sync();
+                const idx = Array.from(box.querySelectorAll('.tpl')).indexOf(cardEl);
+                if (idx >= 0) { exportTemplate(list[idx]); }
+            });
+            head.appendChild(exportBtn);
+            const dup = btn('Duplicate', 'btn-ghost btn-sm', 'layers');
+            dup.title = 'Duplicate template';
+            dup.addEventListener('click', function () {
+                sync();
+                const idx = Array.from(box.querySelectorAll('.tpl')).indexOf(cardEl);
+                if (idx < 0) { return; }
+                const copy = clone(list[idx]);
+                delete copy.id;
+                copy.name = (copy.name || 'Template') + ' copy';
+                list.splice(idx + 1, 0, copy);
+                render();
+                markDirty();
+            });
+            head.appendChild(dup);
+            const del = btn('Delete', 'btn-danger btn-sm', 'trash');
+            del.title = 'Delete template';
             del.addEventListener('click', function () {
                 sync();
                 const idx = Array.from(box.querySelectorAll('.tpl')).indexOf(cardEl);
@@ -820,7 +1021,7 @@ function recordsPanel(ctx) {
             const addField = btn('Add field', 'btn-ghost btn-sm', 'plus');
             addField.addEventListener('click', function () {
                 fieldsBox.appendChild(fieldRow({ key: '', label: '', type: 'text' }));
-                box.dispatchEvent(new Event('input', { bubbles: true }));
+                markDirty();
                 const inputs = fieldsBox.querySelectorAll('.tpl-field:last-child input');
                 if (inputs.length) { inputs[0].focus(); }
             });
@@ -831,14 +1032,35 @@ function recordsPanel(ctx) {
 
     render();
     p.body.appendChild(box);
+
+    const footer = el('div', 'tpl-footer');
     const addTpl = btn('Add template', 'btn-ghost btn-add', 'plus');
     addTpl.addEventListener('click', function () {
         sync();
         list.push({ name: '', fields: [{ key: 'summary', label: 'Summary', type: 'textarea' }] });
         render();
-        box.dispatchEvent(new Event('input', { bubbles: true }));
+        markDirty();
     });
-    p.body.appendChild(addTpl);
+    footer.appendChild(addTpl);
+    const importBtn = btn('Import JSON', 'btn-ghost', 'plus');
+    importBtn.title = 'Import one or more templates from a JSON file — review, then Save changes';
+    importBtn.addEventListener('click', function () {
+        pickFile('.json,application/json', function (text) {
+            let parsed;
+            try { parsed = JSON.parse(text); }
+            catch (err) { ctx.toast('That file is not valid JSON', 'error'); return; }
+            const rawList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.templates) ? parsed.templates : [parsed]);
+            const incoming = rawList.map(normalizeTemplate).filter(function (t) { return t.fields.length || t.name; });
+            if (!incoming.length) { ctx.toast('No templates found in that file', 'error'); return; }
+            sync();
+            incoming.forEach(function (tpl) { list.push(tpl); });
+            render();
+            markDirty();
+            ctx.toast('Imported ' + incoming.length + ' template(s) — review and Save changes');
+        });
+    });
+    footer.appendChild(importBtn);
+    p.body.appendChild(footer);
     return p.root;
 }
 
@@ -846,6 +1068,7 @@ function tenCodesPanel(ctx) {
     const p = frame(ctx, { title: '10-Codes', desc: 'Codes used on the radio.', icon: 'hash' }, {
         onSave: async function () { await saveCollection(ctx, 'tenCodes', editor.read()); }
     });
+    p.body.appendChild(card(hint('Import or export the whole list as JSON or CSV. CSV uses two columns: code, meaning. Importing replaces the current list after validation.')));
     const editor = listEditor({
         items: ctx.admin.tenCodes || [],
         addLabel: 'Add code',
@@ -855,6 +1078,36 @@ function tenCodesPanel(ctx) {
             { key: 'meaning', label: 'Meaning', placeholder: 'Acknowledged' }
         ]
     });
+    p.body.appendChild(dataToolbar(function () {
+        downloadJson('10-codes.json', editor.read());
+    }, function () {
+        downloadCsv('10-codes.csv', ['code', 'meaning'], editor.read().map(function (it) { return [it.code, it.meaning]; }));
+    }, function (text) {
+        let items = [];
+        if (isJsonText(text)) {
+            let parsed;
+            try { parsed = JSON.parse(text); } catch (err) { ctx.toast('That file is not valid JSON', 'error'); return; }
+            const raw = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.tenCodes) ? parsed.tenCodes : []);
+            items = raw.map(function (it) {
+                if (typeof it === 'string') {
+                    const m = it.trim().match(/^(\S+)\s+(.+)$/);
+                    return m ? { code: m[1], meaning: m[2] } : { code: it.trim(), meaning: '' };
+                }
+                if (it && typeof it === 'object') {
+                    return { code: String(it.code || '').trim(), meaning: String(it.meaning !== undefined ? it.meaning : (it.description || '')).trim() };
+                }
+                return null;
+            }).filter(Boolean);
+        } else {
+            items = parseCsv(text)
+                .filter(function (r) { return r.length >= 2 && !/^code$/i.test(String(r[0]).trim()); })
+                .map(function (r) { return { code: String(r[0] || '').trim(), meaning: String(r[1] || '').trim() }; });
+        }
+        items = items.filter(function (it) { return it.code; });
+        if (!items.length) { ctx.toast('No 10-codes found in that file', 'error'); return; }
+        if (items.length > 300) { ctx.toast('Too many codes — the limit is 300', 'error'); return; }
+        saveImported(ctx, 'tenCodes', items, '10-codes').catch(function (err) { ctx.toast(err.message, 'error'); });
+    }));
     p.body.appendChild(editor.el);
     return p.root;
 }
@@ -863,6 +1116,7 @@ function penalCodesPanel(ctx) {
     const p = frame(ctx, { title: 'Penal codes', desc: 'Charges, fines and jail time.', icon: 'scale' }, {
         onSave: async function () { await saveCollection(ctx, 'penalCodes', editor.read()); }
     });
+    p.body.appendChild(card(hint('Import or export charges as JSON or CSV. CSV columns: code, title, class, fine, jail months, description. Common JSON aliases such as name, class, bondAmount and months are mapped automatically.')));
     const editor = listEditor({
         items: ctx.admin.penalCodes || [],
         addLabel: 'Add charge',
@@ -880,6 +1134,55 @@ function penalCodesPanel(ctx) {
             { key: 'description', label: 'Description', type: 'textarea', full: true }
         ]
     });
+    function mapClass(value) {
+        const s = String(value || '').toLowerCase();
+        if (s.indexOf('infract') >= 0 || s === 'i') { return 'Infraction'; }
+        if (s.indexOf('felon') >= 0 || s === 'f') { return 'Felony'; }
+        if (s.indexOf('misd') >= 0 || s === 'm') { return 'Misdemeanor'; }
+        return '';
+    }
+    function mapCharge(it) {
+        if (!it || typeof it !== 'object') { return null; }
+        const code = String(it.code || it.number || '').trim();
+        const title = String(it.title || it.name || it.charge || '').trim();
+        const fineRaw = it.fine !== undefined ? it.fine : (it.bondAmount !== undefined ? it.bondAmount : (it.bond !== undefined ? it.bond : it.fineAmount));
+        const jailRaw = it.jailMonths !== undefined ? it.jailMonths : (it.months !== undefined ? it.months : (it.jail !== undefined ? it.jail : it.jailTime));
+        return {
+            code: code,
+            title: title,
+            cls: mapClass(it.cls !== undefined ? it.cls : (it.class !== undefined ? it.class : it.type)) || 'Misdemeanor',
+            fine: Math.max(0, Math.round(Number(fineRaw) || 0)),
+            jailMonths: Math.max(0, Math.round(Number(jailRaw) || 0)),
+            description: String(it.description !== undefined ? it.description : (it.details || it.notes || '')).trim()
+        };
+    }
+    p.body.appendChild(dataToolbar(function () {
+        downloadJson('penal-codes.json', editor.read());
+    }, function () {
+        downloadCsv('penal-codes.csv', ['code', 'title', 'class', 'fine', 'jailMonths', 'description'], editor.read().map(function (it) {
+            return [it.code, it.title, it.cls, it.fine, it.jailMonths, it.description];
+        }));
+    }, function (text) {
+        let items = [];
+        if (isJsonText(text)) {
+            let parsed;
+            try { parsed = JSON.parse(text); } catch (err) { ctx.toast('That file is not valid JSON', 'error'); return; }
+            const raw = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.penalCodes) ? parsed.penalCodes : []);
+            items = raw.map(mapCharge).filter(Boolean);
+        } else {
+            items = parseCsv(text)
+                .filter(function (r) { return r.length >= 2 && !/^(code|number)$/i.test(String(r[0]).trim()); })
+                .map(function (r) {
+                    return mapCharge({
+                        code: r[0], title: r[1], class: r[2], fine: r[3], months: r[4], description: r[5]
+                    });
+                }).filter(Boolean);
+        }
+        items = items.filter(function (it) { return it.code || it.title; });
+        if (!items.length) { ctx.toast('No charges found in that file', 'error'); return; }
+        if (items.length > 500) { ctx.toast('Too many charges — the limit is 500', 'error'); return; }
+        saveImported(ctx, 'penalCodes', items, 'charges').catch(function (err) { ctx.toast(err.message, 'error'); });
+    }));
     p.body.appendChild(editor.el);
     return p.root;
 }
@@ -928,10 +1231,50 @@ function logsPanel(ctx) {
     const logs = ctx.admin.logs || [];
 
     const toolbar = el('div', 'logs-toolbar');
-    const filter = input({ placeholder: 'Filter logs' });
+    const actors = Array.from(new Set(logs.map(function (l) { return l.actor; }).filter(Boolean))).sort();
+    const actions = Array.from(new Set(logs.map(function (l) { return l.action; }).filter(Boolean))).sort();
+    const filter = input({ placeholder: 'Search text' });
+    filter.classList.add('logs-search');
+    const actorSel = select('logActor', '', [{ value: '', label: 'All users' }].concat(actors.map(function (a) { return { value: a, label: a }; })));
+    const actionSel = select('logAction', '', [{ value: '', label: 'All types' }].concat(actions.map(function (a) { return { value: a, label: a }; })));
+    const dateIn = el('input', 'input log-date');
+    dateIn.type = 'date';
+    dateIn.title = 'Show entries from this date onward';
     toolbar.appendChild(filter);
+    toolbar.appendChild(actorSel);
+    toolbar.appendChild(actionSel);
+    toolbar.appendChild(dateIn);
+
     const count = el('span', 'logs-count mono', logs.length + ' entries');
     toolbar.appendChild(count);
+
+    function filtered() {
+        const q = filter.value.trim().toLowerCase();
+        const actor = actorSel.value;
+        const action = actionSel.value;
+        let fromTs = 0;
+        if (dateIn.value) {
+            const t = new Date(dateIn.value + 'T00:00:00').getTime();
+            if (!isNaN(t)) { fromTs = t; }
+        }
+        return logs.filter(function (l) {
+            if (actor && l.actor !== actor) { return false; }
+            if (action && l.action !== action) { return false; }
+            if (fromTs && !(l.time >= fromTs)) { return false; }
+            if (!q) { return true; }
+            return ((l.actor || '') + ' ' + (l.action || '') + ' ' + (l.detail || '')).toLowerCase().indexOf(q) >= 0;
+        });
+    }
+
+    const exportBtn = btn('Export CSV', 'btn-ghost btn-sm', 'copy');
+    exportBtn.addEventListener('click', function () {
+        const rows = filtered().map(function (l) {
+            return [l.time ? new Date(l.time).toISOString() : '', l.actor || 'system', l.action || '', l.detail || ''];
+        });
+        downloadCsv('audit-logs.csv', ['time', 'actor', 'action', 'detail'], rows);
+    });
+    toolbar.appendChild(exportBtn);
+
     const clearBtn = btn('Clear logs', 'btn-danger btn-sm', 'trash');
     clearBtn.addEventListener('click', async function () {
         const ok = await confirmDialog({ title: 'Clear audit logs?', desc: 'All recorded administrator activity will be removed.', confirmLabel: 'Clear logs', danger: true });
@@ -947,11 +1290,7 @@ function logsPanel(ctx) {
 
     const list = el('div', 'log-list');
     function render() {
-        const q = filter.value.trim().toLowerCase();
-        const rows = logs.filter(function (l) {
-            if (!q) { return true; }
-            return ((l.actor || '') + ' ' + (l.action || '') + ' ' + (l.detail || '')).toLowerCase().indexOf(q) >= 0;
-        });
+        const rows = filtered();
         count.textContent = rows.length + ' of ' + logs.length + ' entries';
         list.innerHTML = '';
         if (!rows.length) { list.appendChild(el('div', 'empty-state', 'No log entries match.')); return; }
@@ -965,6 +1304,9 @@ function logsPanel(ctx) {
         });
     }
     filter.addEventListener('input', render);
+    actorSel.addEventListener('change', render);
+    actionSel.addEventListener('change', render);
+    dateIn.addEventListener('change', render);
     render();
     p.body.appendChild(list);
     return p.root;

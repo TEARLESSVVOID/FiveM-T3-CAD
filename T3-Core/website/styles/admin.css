@@ -1559,3 +1559,91 @@ a.btn {
         flex: 1 1 100%;
     }
 }
+
+/* ---------- 高级：模板标记、批量导入导出、权限分区 ---------- */
+.tpl-head .btn {
+    flex: none;
+}
+
+.tpl-flags {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 16px;
+    padding-top: 2px;
+}
+
+.tpl-flags .check-row {
+    height: 26px;
+    gap: 8px;
+}
+
+.tpl-flags .switch {
+    width: 30px;
+    height: 18px;
+}
+
+.tpl-flags .switch::after {
+    width: 14px;
+    height: 14px;
+}
+
+.tpl-flags .check-row input:checked + .switch::after {
+    transform: translateX(12px);
+}
+
+.tpl-flags .check-row span:last-child {
+    font-size: 12px;
+    color: var(--text-2);
+}
+
+.tpl-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.tpl-footer .btn-add {
+    width: auto;
+    margin-top: 0;
+}
+
+.data-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.account-perms {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--hairline);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.perm-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 6px 14px;
+}
+
+.perm-grid .check-row {
+    height: 30px;
+}
+
+.logs-toolbar {
+    flex-wrap: wrap;
+}
+
+.logs-toolbar .logs-search {
+    flex: 1 1 180px;
+    max-width: 260px;
+}
+
+.logs-toolbar .log-date {
+    max-width: 150px;
+    color-scheme: dark;
+}

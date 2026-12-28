@@ -249,6 +249,23 @@ export function playTone(tone, volume) {
     else { toneAt(880, now, 0.14, 'square', 0.14); }
 }
 
+// 试听音板：填写了音频地址就播放自定义音频，失败或无地址时回退到内置合成音
+export function playSample(url, tone, volume) {
+    const link = String(url || '').trim();
+    if (link) {
+        try {
+            const audio = new Audio(link);
+            audio.volume = typeof volume === 'number' ? Math.max(0, Math.min(1, volume)) : 0.7;
+            const fallback = function () { playTone(tone, volume); };
+            audio.addEventListener('error', fallback, { once: true });
+            const p = audio.play();
+            if (p && typeof p.catch === 'function') { p.catch(fallback); }
+            return;
+        } catch (err) { /* 回退到合成音 */ }
+    }
+    playTone(tone, volume);
+}
+
 // 确认弹窗：可选要求输入指定文字才允许确认，危险操作使用红色按钮
 export function confirmDialog(opts) {
     const o = opts || {};

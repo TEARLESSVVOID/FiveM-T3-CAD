@@ -84,10 +84,22 @@ function renderAccount() {
     roleEl.classList.toggle('is-owner', state.account.role === 'owner');
 }
 
+function canSection(sectionId) {
+    const account = state.account;
+    if (!account) { return false; }
+    if (account.role === 'owner') { return true; }
+    return (account.permissions || []).indexOf(sectionId) >= 0;
+}
+
+function allowedSections() {
+    const list = SECTIONS.filter(function (s) { return canSection(s.id); });
+    return list.length ? list : [SECTIONS[0]];
+}
+
 function renderSidebar() {
     const nav = $('sideNav');
     nav.innerHTML = '';
-    SECTIONS.forEach(function (section) {
+    allowedSections().forEach(function (section) {
         const active = state.section === section.id;
         const item = el('a', 'side-item' + (active ? ' is-active' : ''));
         item.href = routeUrl(section.id, null);
@@ -128,16 +140,17 @@ function parseRoute() {
     const params = new URLSearchParams(location.search);
     const rawSection = params.get('section');
     const rawPanel = params.get('panel');
-    let section = rawSection ? SECTIONS.find(function (s) { return s.id === rawSection; }) : null;
+    const allowed = allowedSections();
+    let section = rawSection ? allowed.find(function (s) { return s.id === rawSection; }) : null;
     let panel = null;
     if (rawPanel) {
         const match = findPanel(rawPanel);
-        if (match) {
+        if (match && allowed.some(function (s) { return s.id === match.section.id; })) {
             section = match.section;
             panel = rawPanel;
         }
     }
-    if (!section) { section = SECTIONS[0]; }
+    if (!section) { section = allowed[0]; }
     if (panel && !findRow(section.id, panel)) { panel = null; }
     return { section: section.id, panel: panel };
 }
@@ -179,7 +192,7 @@ async function confirmLeave() {
 }
 
 async function go(sectionId, panelId) {
-    const section = findSection(sectionId);
+    const section = allowedSections().find(function (s) { return s.id === sectionId; }) || allowedSections()[0];
     const panel = panelId && findRow(section.id, panelId) ? panelId : null;
     if (section.id === state.section && panel === state.panel) { closeSidebar(); return; }
     if (!(await confirmLeave())) { return; }

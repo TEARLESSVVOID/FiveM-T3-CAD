@@ -12,7 +12,7 @@
             "salt": "b64807ac9b0b4a9e203519ce324a849f",
             "disabled": false,
             "createdAt": 1798485249951,
-            "lastLogin": 1798485806778
+            "lastLogin": 1798487776104
         }
     ],
     "keys": [],
@@ -181,32 +181,32 @@
     ],
     "tenCodes": [
         {
-            "id": "tc_a17e1ff5",
+            "id": "tc_9a4c1a20",
             "code": "10-4",
             "meaning": "Acknowledged"
         },
         {
-            "id": "tc_18f77154",
+            "id": "tc_2843d610",
             "code": "10-20",
             "meaning": "Location"
         },
         {
-            "id": "tc_bebae176",
+            "id": "tc_2486e394",
             "code": "10-22",
             "meaning": "Disregard"
         },
         {
-            "id": "tc_daef17b2",
+            "id": "tc_a0055f02",
             "code": "10-50",
             "meaning": "Traffic collision"
         },
         {
-            "id": "tc_8ced1d9d",
+            "id": "tc_480ca8a9",
             "code": "10-97",
             "meaning": "Arrived on scene"
         },
         {
-            "id": "tc_ba5754bb",
+            "id": "tc_018197de",
             "code": "10-99",
             "meaning": "Wanted or stolen"
         }
@@ -331,6 +331,139 @@
         "tokens": 0
     },
     "logs": [
+        {
+            "id": "log_a4cb65b5",
+            "time": 1798487780486,
+            "actor": "admin",
+            "action": "account.delete",
+            "detail": "Deleted account limited"
+        },
+        {
+            "id": "log_951e879e",
+            "time": 1798487779702,
+            "actor": "admin",
+            "action": "data.update",
+            "detail": "Saved tenCodes (6)"
+        },
+        {
+            "id": "log_6b47345b",
+            "time": 1798487778759,
+            "actor": "admin",
+            "action": "data.update",
+            "detail": "Saved tenCodes (2)"
+        },
+        {
+            "id": "log_aee5f5d4",
+            "time": 1798487777810,
+            "actor": "admin",
+            "action": "data.update",
+            "detail": "Saved tenCodes (2)"
+        },
+        {
+            "id": "log_72606690",
+            "time": 1798487776905,
+            "actor": "limited",
+            "action": "data.update",
+            "detail": "Saved tenCodes (2)"
+        },
+        {
+            "id": "log_da73ec11",
+            "time": 1798487776821,
+            "actor": "limited",
+            "action": "account.login",
+            "detail": "Signed in to admin"
+        },
+        {
+            "id": "log_5dc99643",
+            "time": 1798487776237,
+            "actor": "admin",
+            "action": "account.create",
+            "detail": "Created account limited"
+        },
+        {
+            "id": "log_7378f0cd",
+            "time": 1798487776167,
+            "actor": "admin",
+            "action": "account.delete",
+            "detail": "Deleted account limited"
+        },
+        {
+            "id": "log_2724811e",
+            "time": 1798487776104,
+            "actor": "admin",
+            "action": "account.login",
+            "detail": "Signed in to admin"
+        },
+        {
+            "id": "log_2a5c8300",
+            "time": 1798487764728,
+            "actor": "admin",
+            "action": "data.update",
+            "detail": "Saved tenCodes (2)"
+        },
+        {
+            "id": "log_b88e2bb7",
+            "time": 1798487763781,
+            "actor": "limited",
+            "action": "data.update",
+            "detail": "Saved tenCodes (6)"
+        },
+        {
+            "id": "log_d7c416c3",
+            "time": 1798487763699,
+            "actor": "limited",
+            "action": "account.login",
+            "detail": "Signed in to admin"
+        },
+        {
+            "id": "log_028f8703",
+            "time": 1798487763116,
+            "actor": "admin",
+            "action": "account.create",
+            "detail": "Created account limited"
+        },
+        {
+            "id": "log_269a9004",
+            "time": 1798487763044,
+            "actor": "admin",
+            "action": "account.delete",
+            "detail": "Deleted account limited"
+        },
+        {
+            "id": "log_e6978870",
+            "time": 1798487762979,
+            "actor": "admin",
+            "action": "account.login",
+            "detail": "Signed in to admin"
+        },
+        {
+            "id": "log_71b732ba",
+            "time": 1798487724600,
+            "actor": "limited",
+            "action": "data.update",
+            "detail": "Saved tenCodes (6)"
+        },
+        {
+            "id": "log_d9e9f4fc",
+            "time": 1798487724526,
+            "actor": "limited",
+            "action": "account.login",
+            "detail": "Signed in to admin"
+        },
+        {
+            "id": "log_1ec048a9",
+            "time": 1798487723918,
+            "actor": "admin",
+            "action": "account.create",
+            "detail": "Created account limited"
+        },
+        {
+            "id": "log_ba5c09ac",
+            "time": 1798487723800,
+            "actor": "admin",
+            "action": "account.login",
+            "detail": "Signed in to admin"
+        },
         {
             "id": "log_10577a7f",
             "time": 1798485806778,

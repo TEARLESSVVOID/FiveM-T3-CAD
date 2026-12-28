@@ -8,6 +8,20 @@ const crypto = require('crypto');
 
 const LOG_LIMIT = 400;
 const ASSIGNABLE_ROLES = ['admin', 'moderator', 'dispatcher'];
+// 后台分区权限：owner 固定全部，其余账户按 permissions 数组放行
+const SECTIONS = ['access', 'customization', 'records', 'system'];
+const ROLE_SECTIONS = {
+    admin: SECTIONS.slice(),
+    moderator: ['customization', 'records'],
+    dispatcher: ['records']
+};
+
+function cleanSections(list, fallback) {
+    if (!Array.isArray(list)) { return (fallback || []).slice(); }
+    const out = [];
+    SECTIONS.forEach(function (id) { if (list.indexOf(id) >= 0) { out.push(id); } });
+    return out;
+}
 const PRIORITIES = ['low', 'medium', 'high'];
 const TONES = ['chime', 'ping', 'alert', 'beep', 'none'];
 const TRIGGERS = ['call_created', 'unit_status_changed', 'player_joined', 'record_created'];
@@ -60,6 +74,7 @@ function seedData() {
             displayName: 'Administrator',
             unit: 'A-01',
             role: 'owner',
+            permissions: SECTIONS.slice(),
             passwordHash: hashPassword('t3admin', salt),
             salt: salt,
             disabled: false,
@@ -76,6 +91,7 @@ function seedData() {
             maxAccounts: 25,
             maxDepartments: 16,
             maxRecords: 500,
+            maxCivilianCharacters: 2,
             requireApproval: false
         },
         unitStatuses: [
@@ -104,10 +120,10 @@ function seedData() {
             events: { call: 'chime', message: 'ping', alert: 'alert' }
         },
         soundboard: [
-            { id: uid('sb'), label: 'Dispatch Beep', tone: 'beep' },
-            { id: uid('sb'), label: 'Attention', tone: 'alert' },
-            { id: uid('sb'), label: 'Chime', tone: 'chime' },
-            { id: uid('sb'), label: 'Ping', tone: 'ping' }
+            { id: uid('sb'), label: 'Dispatch Beep', tone: 'beep', url: '', color: '#5f7ea8' },
+            { id: uid('sb'), label: 'Attention', tone: 'alert', url: '', color: '#b0603f' },
+            { id: uid('sb'), label: 'Chime', tone: 'chime', url: '', color: '#a89a5f' },
+            { id: uid('sb'), label: 'Ping', tone: 'ping', url: '', color: '#5f9c82' }
         ],
         quickIntel: [
             { id: uid('qi'), label: 'Traffic stop', text: 'Unit out on a traffic stop. Plate and location to follow.' },
@@ -228,10 +244,14 @@ const CLEANERS = {
     soundboard: function (items) {
         return items.slice(0, 40).map(function (it) {
             const tone = TONES.indexOf(it.tone) >= 0 && it.tone !== 'none' ? it.tone : 'beep';
+            const rawUrl = text(it.url, 300);
+            const url = /^https?:\/\//i.test(rawUrl) || (rawUrl.charAt(0) === '/' && rawUrl.charAt(1) !== '/') ? rawUrl : '';
             return {
                 id: text(it.id, 20) || uid('sb'),
                 label: text(it.label, 30),
-                tone: tone
+                tone: tone,
+                url: url,
+                color: color(it.color, '#8b929c')
             };
         }).filter(function (it) { return it.label; });
     },
@@ -297,7 +317,12 @@ const CLEANERS = {
                     return {
                         key: text(f.key, 40).replace(/[^a-zA-Z0-9_]/g, '_').toLowerCase(),
                         label: text(f.label, 60),
-                        type: FIELD_TYPES.indexOf(f.type) >= 0 ? f.type : 'text'
+                        type: FIELD_TYPES.indexOf(f.type) >= 0 ? f.type : 'text',
+                        required: !!f.required,
+                        readOnly: !!f.readOnly,
+                        supervisorOnly: !!f.supervisorOnly,
+                        limitedEdit: !!f.limitedEdit,
+                        showInLookup: !!f.showInLookup
                     };
                 }).filter(function (f) { return f.key || f.label; })
             };
@@ -328,6 +353,7 @@ const CLEANERS = {
             maxAccounts: Math.round(number(v.maxAccounts, 1, 200, 25)),
             maxDepartments: Math.round(number(v.maxDepartments, 1, 32, 16)),
             maxRecords: Math.round(number(v.maxRecords, 0, 5000, 500)),
+            maxCivilianCharacters: Math.round(number(v.maxCivilianCharacters, 0, 50, 2)),
             requireApproval: !!v.requireApproval
         };
     }
@@ -369,6 +395,12 @@ module.exports = function createAdmin(filePath) {
         return ensure().accounts.find(function (a) { return a.id === id; }) || null;
     }
 
+    function accountPermissions(a) {
+        if (a.role === 'owner' || a.id === ensure().ownerId) { return SECTIONS.slice(); }
+        if (Array.isArray(a.permissions)) { return cleanSections(a.permissions, ROLE_SECTIONS[a.role] || []); }
+        return (ROLE_SECTIONS[a.role] || []).slice();
+    }
+
     function publicAccount(a) {
         return {
             id: a.id,
@@ -376,6 +408,7 @@ module.exports = function createAdmin(filePath) {
             displayName: a.displayName,
             unit: a.unit,
             role: a.role,
+            permissions: accountPermissions(a),
             disabled: !!a.disabled,
             createdAt: a.createdAt,
             lastLogin: a.lastLogin
@@ -441,6 +474,11 @@ module.exports = function createAdmin(filePath) {
             if (account.role !== 'owner') {
                 account.role = ASSIGNABLE_ROLES.indexOf(p.role) >= 0 ? p.role : account.role;
                 account.disabled = !!p.disabled;
+                if (Array.isArray(p.permissions)) {
+                    const perms = cleanSections(p.permissions);
+                    if (!perms.length) { return { error: 'Select at least one admin section' }; }
+                    account.permissions = perms;
+                }
             }
             if (p.password) {
                 if (String(p.password).length < 4) { return { error: 'Password must be at least 4 characters' }; }
@@ -456,12 +494,19 @@ module.exports = function createAdmin(filePath) {
         if (d.accounts.some(function (a) { return a.username === username; })) { return { error: 'Username already in use' }; }
         if (!p.password || String(p.password).length < 4) { return { error: 'Password must be at least 4 characters' }; }
         const salt = crypto.randomBytes(16).toString('hex');
+        const role = ASSIGNABLE_ROLES.indexOf(p.role) >= 0 ? p.role : 'dispatcher';
+        let permissions = (ROLE_SECTIONS[role] || []).slice();
+        if (Array.isArray(p.permissions)) {
+            permissions = cleanSections(p.permissions);
+            if (!permissions.length) { return { error: 'Select at least one admin section' }; }
+        }
         const account = {
             id: uid('acc'),
             username: username,
             displayName: displayName,
             unit: unit,
-            role: ASSIGNABLE_ROLES.indexOf(p.role) >= 0 ? p.role : 'dispatcher',
+            role: role,
+            permissions: permissions,
             passwordHash: hashPassword(p.password, salt),
             salt: salt,
             disabled: false,

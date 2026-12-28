@@ -94,6 +94,22 @@ module.exports = [{
         const session = currentSession();
         if (!session) { return json(res, 401, { error: 'Not signed in' }); }
         const actor = session.account.username;
+        const isOwner = session.account.role === 'owner';
+
+        // 分区权限：owner 不受限，其余账户只能操作 permissions 里允许的分区
+        function allow(section) {
+            return isOwner || (session.account.permissions || []).indexOf(section) >= 0;
+        }
+        function denied(section) {
+            json(res, 403, { error: 'Your account does not have access to ' + section + ' settings' });
+            return true;
+        }
+        const COLLECTION_SECTIONS = {
+            unitIdentifiers: 'access', unitGroups: 'access', limits: 'access',
+            unitStatuses: 'customization', callTypes: 'customization', quickLinks: 'customization',
+            automations: 'customization', sounds: 'customization', soundboard: 'customization', quickIntel: 'customization',
+            tenCodes: 'records', penalCodes: 'records', addresses: 'records', searchTypes: 'records', recordTemplates: 'records'
+        };
 
         if (action === 'data' && method === 'GET') {
             return json(res, 200, {
@@ -105,6 +121,15 @@ module.exports = [{
         if (action === 'config' && method === 'POST') {
             return readJson(req).then(function (body) {
                 if (!body || typeof body !== 'object') { return json(res, 400, { error: 'Bad request' }); }
+                const needs = [];
+                if (body.departments !== undefined) { needs.push('access'); }
+                ['community', 'theme', 'portal', 'discordUrl', 'connectUrl'].forEach(function (key) {
+                    if (body[key] !== undefined) { needs.push('customization'); }
+                });
+                if (!needs.length) { needs.push('customization'); }
+                for (let i = 0; i < needs.length; i++) {
+                    if (!allow(needs[i])) { return denied(needs[i]); }
+                }
                 if (Array.isArray(body.departments)) {
                     if (body.departments.length > admin.limits().maxDepartments) {
                         return json(res, 400, { error: 'Department limit is ' + admin.limits().maxDepartments });
@@ -121,10 +146,21 @@ module.exports = [{
         }
 
         if (action === 'account/save' && method === 'POST') {
+            if (!allow('access')) { return denied('access'); }
             return readJson(req).then(function (body) {
                 if (!body) { return json(res, 400, { error: 'Bad request' }); }
                 if (body.id && body.id === session.account.id && body.disabled) {
                     return json(res, 400, { error: 'You cannot disable your own account' });
+                }
+                if (!isOwner) {
+                    const accounts = admin.publicData().accounts || [];
+                    const target = body.id ? accounts.find(function (a) { return a.id === body.id; }) : null;
+                    if (target && target.role !== 'dispatcher' && target.role !== 'moderator') {
+                        return json(res, 403, { error: 'Only the community owner can modify administrator accounts' });
+                    }
+                    if (String(body.role || '') === 'admin') {
+                        return json(res, 403, { error: 'Only the community owner can grant the admin role' });
+                    }
                 }
                 const result = admin.saveAccount(body, actor);
                 if (result.error) { return json(res, 400, result); }
@@ -133,9 +169,17 @@ module.exports = [{
         }
 
         if (action === 'account/delete' && method === 'POST') {
+            if (!allow('access')) { return denied('access'); }
             return readJson(req).then(function (body) {
                 if (!body || !body.id) { return json(res, 400, { error: 'Bad request' }); }
                 if (body.id === session.account.id) { return json(res, 400, { error: 'You cannot delete the account you are signed in with' }); }
+                if (!isOwner) {
+                    const accounts = admin.publicData().accounts || [];
+                    const target = accounts.find(function (a) { return a.id === body.id; });
+                    if (target && target.role !== 'dispatcher' && target.role !== 'moderator') {
+                        return json(res, 403, { error: 'Only the community owner can delete administrator accounts' });
+                    }
+                }
                 const result = admin.deleteAccount(body.id, actor);
                 if (result.error) { return json(res, 400, result); }
                 json(res, 200, result);
@@ -143,6 +187,7 @@ module.exports = [{
         }
 
         if (action === 'key/create' && method === 'POST') {
+            if (!allow('access')) { return denied('access'); }
             return readJson(req).then(function (body) {
                 const result = admin.createKey(body || {}, actor);
                 if (result.error) { return json(res, 400, result); }
@@ -151,6 +196,7 @@ module.exports = [{
         }
 
         if (action === 'key/delete' && method === 'POST') {
+            if (!allow('access')) { return denied('access'); }
             return readJson(req).then(function (body) {
                 if (!body || !body.id) { return json(res, 400, { error: 'Bad request' }); }
                 const result = admin.deleteKey(body.id, actor);
@@ -162,6 +208,8 @@ module.exports = [{
         if (action === 'collection' && method === 'POST') {
             return readJson(req).then(function (body) {
                 if (!body || !body.name) { return json(res, 400, { error: 'Bad request' }); }
+                const section = COLLECTION_SECTIONS[body.name];
+                if (section && !allow(section)) { return denied(section); }
                 const value = body.value !== undefined ? body.value : body.items;
                 const result = admin.saveCollection(body.name, value, actor);
                 if (result.error) { return json(res, 400, result); }
@@ -170,11 +218,13 @@ module.exports = [{
         }
 
         if (action === 'log/clear' && method === 'POST') {
+            if (!allow('system')) { return denied('system'); }
             admin.clearLogs(actor);
             return json(res, 200, { ok: true });
         }
 
         if (action === 'danger/wipe' && method === 'POST') {
+            if (!allow('system')) { return denied('system'); }
             return readJson(req).then(function (body) {
                 if (!body || !Array.isArray(body.targets)) { return json(res, 400, { error: 'Bad request' }); }
                 const result = admin.wipe(body.targets, actor);
@@ -184,6 +234,7 @@ module.exports = [{
         }
 
         if (action === 'danger/transfer' && method === 'POST') {
+            if (!isOwner) { return json(res, 403, { error: 'Only the community owner can transfer ownership' }); }
             return readJson(req).then(function (body) {
                 if (!body || !body.accountId) { return json(res, 400, { error: 'Bad request' }); }
                 const result = admin.transfer(body.accountId, actor);
@@ -193,6 +244,7 @@ module.exports = [{
         }
 
         if (action === 'danger/delete' && method === 'POST') {
+            if (!isOwner) { return json(res, 403, { error: 'Only the community owner can reset the community' }); }
             return readJson(req).then(function (body) {
                 const name = String((ctx.config.community && ctx.config.community.name) || '').trim();
                 if (!body || String(body.confirm || '').trim() !== name) {
