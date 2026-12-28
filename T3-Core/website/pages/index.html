@@ -17,14 +17,12 @@
 <body>
     <!-- 加载屏幕模块：loader/ 独立目录，核心 UI 就位后空闲时再加载图片资源 -->
     <div class="loader-screen" aria-hidden="true">
-        <div class="loader-box">
-            <div class="loader-badge">
-                <img class="loader-emblem" src="/media/images/server-logo.webp" alt="" width="56" height="56">
-            </div>
+        <div class="loader-brand">
+            <img class="loader-emblem" src="/media/images/server-logo.webp" alt="" width="84" height="84">
             <div class="loader-word">T3 CAD</div>
-            <div class="loader-track"><div class="loader-fill"></div></div>
-            <div class="loader-stage">Loading core interface</div>
         </div>
+        <div class="loader-count">00 / 08</div>
+        <div class="loader-rail"><div class="loader-fill"></div></div>
     </div>
 
     <div class="ambient" id="ambient" aria-hidden="true"></div>
