@@ -1,6 +1,6 @@
 import { renderCards } from './cards.js';
 import { fetchConfig, fetchState, connectEvents } from './api.js';
-import { applyCommunity, applyState, setSyncState, startSyncWatchdog } from './ui.js';
+import { applyCommunity, applyState, startSyncWatchdog } from './ui.js';
 import { initLoop } from './looping.js';
 
 renderCards();
@@ -13,13 +13,10 @@ fetchConfig().then(applyCommunity).catch(function () {});
 fetchState().then(applyState).catch(function () {});
 
 connectEvents({
-    onOpen() {
-        setSyncState('sync');
+    onConfig(cfg) {
+        applyCommunity(cfg);
     },
     onState(state) {
         applyState(state);
-    },
-    onError() {
-        setSyncState('lost');
     }
 });

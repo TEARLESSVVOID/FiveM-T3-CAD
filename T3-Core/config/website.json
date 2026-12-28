@@ -4,7 +4,20 @@
     "syncToken": "t3-local-dev-token",
     "community": {
         "name": "San Diego",
-        "tagline": "A T3 CAD Community"
+        "tagline": "T3 CAD Community",
+        "logo": "/media/images/server-logo.webp"
     },
-    "discordUrl": "#"
+    "discordUrl": "#",
+    "portal": {
+        "joinLabel": "Join Discord",
+        "waitingText": "Waiting for sync",
+        "offlineText": "Server offline",
+        "onlineText": "{count} {players} connected — {server}",
+        "showLoopCount": true,
+        "showLoopDots": true,
+        "showRoster": true,
+        "background": "/media/images/portal-bg.webp",
+        "backgroundTint": "#101114",
+        "backgroundShade": 0.45
+    }
 }

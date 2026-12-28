@@ -14,21 +14,15 @@
     <header class="topbar">
         <div class="topbar-left">
             <a class="brand" href="/">
-                <span class="brand-glyph" aria-hidden="true">T3</span>
+                <img class="brand-logo" id="brandLogo" src="/media/images/server-logo.webp" alt="" width="28" height="28">
                 <span class="brand-word">T3 CAD</span>
             </a>
-        </div>
-        <div class="topbar-right">
-            <span class="sync-state" id="syncState">
-                <i class="sync-dot" aria-hidden="true"></i>
-                <span id="syncLabel">Connecting</span>
-            </span>
         </div>
     </header>
 
     <main class="board">
         <section class="board-head">
-            <p class="board-tagline" id="communityTagline"></p>
+            <p class="board-kicker" id="communityTagline"></p>
             <h1 class="board-title" id="communityName"></h1>
         </section>
 
@@ -37,11 +31,9 @@
         </section>
 
         <div class="loop-bar">
-            <span class="loop-count"><b id="loopIndex">01</b> / <span id="loopTotal">08</span></span>
+            <span class="loop-count" id="loopCount"><b id="loopIndex">01</b> / <span id="loopTotal">08</span></span>
             <div class="loop-dots" id="loopDots" role="group" aria-label="Department position"></div>
         </div>
-
-        <p class="roster-hint">Scroll, drag or click a card to switch</p>
 
         <footer class="statusbar" id="statusBar">
             <div class="status-left">

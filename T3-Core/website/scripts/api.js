@@ -18,5 +18,11 @@ export function connectEvents(handlers) {
             handlers.onState(JSON.parse(e.data));
         } catch (err) { /* 忽略坏包 */ }
     };
+    // 管理员保存门户配置后推送的 config 事件
+    es.addEventListener('config', function (e) {
+        try {
+            if (handlers.onConfig) { handlers.onConfig(JSON.parse(e.data)); }
+        } catch (err) { /* 忽略坏包 */ }
+    });
     return es;
 }

@@ -12,7 +12,32 @@ const BASE_DIR = (typeof GetResourcePath === 'function' && typeof GetCurrentReso
     ? path.join(GetResourcePath(GetCurrentResourceName()), 'website')
     : __dirname;
 
-const config = JSON.parse(fs.readFileSync(path.join(BASE_DIR, '..', 'config', 'website.json'), 'utf8'));
+const configPath = path.join(BASE_DIR, '..', 'config', 'website.json');
+const rawConfig = fs.readFileSync(configPath, 'utf8');
+const config = JSON.parse(rawConfig);
+let lastRawConfig = rawConfig;
+
+// 门户可编辑配置的默认值，管理员页面可通过 GET/POST /api/config 读写
+const PORTAL_DEFAULTS = {
+    joinLabel: 'Join Discord',
+    waitingText: 'Waiting for sync',
+    offlineText: 'Server offline',
+    onlineText: '{count} {players} connected — {server}',
+    showLoopCount: true,
+    showLoopDots: true,
+    showRoster: true,
+    background: '/media/images/portal-bg.webp',
+    backgroundTint: '#101114',
+    backgroundShade: 0.45
+};
+
+function pick(obj, keys) {
+    const out = {};
+    keys.forEach(function (k) {
+        if (Object.prototype.hasOwnProperty.call(obj, k)) { out[k] = obj[k]; }
+    });
+    return out;
+}
 
 const sse = require(path.join(BASE_DIR, 'server', 'sse.js'));
 const store = require(path.join(BASE_DIR, 'server', 'state.js'));
@@ -99,6 +124,44 @@ const ctx = {
     config,
     store,
     sse,
+    // 公开配置：社区信息 + 底栏/循环指示可编辑项
+    publicConfig() {
+        return {
+            community: config.community || {},
+            discordUrl: config.discordUrl || '#',
+            connectUrl: config.connectUrl || '',
+            portal: Object.assign({}, PORTAL_DEFAULTS, config.portal || {})
+        };
+    },
+    // 合并管理员提交的局部修改：只接受白名单字段，写回 website.json 立即生效
+    saveConfig(patch) {
+        if (patch.community && typeof patch.community === 'object') {
+            config.community = Object.assign({}, config.community, pick(patch.community, ['name', 'tagline', 'logo']));
+        }
+        if (typeof patch.discordUrl === 'string') {
+            config.discordUrl = patch.discordUrl;
+        }
+        if (patch.portal && typeof patch.portal === 'object') {
+            const next = Object.assign({}, PORTAL_DEFAULTS, config.portal || {}, pick(patch.portal, Object.keys(PORTAL_DEFAULTS)));
+            Object.keys(PORTAL_DEFAULTS).forEach(function (key) {
+                const def = PORTAL_DEFAULTS[key];
+                if (typeof def === 'boolean') {
+                    next[key] = !!next[key];
+                } else if (typeof def === 'number') {
+                    const n = Number(next[key]);
+                    next[key] = isFinite(n) ? Math.max(0, Math.min(1, n)) : def;
+                } else if (typeof next[key] !== 'string') {
+                    next[key] = def;
+                } else if (key === 'backgroundTint') {
+                    next[key] = /^#[0-9a-fA-F]{6}$/.test(next[key].trim()) ? next[key].trim() : def;
+                }
+            });
+            config.portal = next;
+        }
+        lastRawConfig = JSON.stringify(config, null, 4) + '\n';
+        fs.writeFileSync(configPath, lastRawConfig);
+        return ctx.publicConfig();
+    },
     sendJson(res, code, obj) {
         res.writeHead(code, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(obj));
@@ -123,7 +186,7 @@ const server = http.createServer(function (req, res) {
     const pathname = decodeURIComponent(url.pathname);
 
     if (pathname === '/api/events') {
-        return sse.handle(req, res, store.get);
+        return sse.handle(req, res, store.get, ctx.publicConfig);
     }
 
     const handler = matchRoute(req.method, pathname);
@@ -139,10 +202,34 @@ server.listen(config.port, config.host, function () {
     console.log('[T3-Core] 网站已启动 http://' + config.host + ':' + config.port);
 });
 
+// 监听 website.json：直接编辑配置文件或管理员保存后，实时重载并推送到所有已打开页面
+function syncConfigFromDisk() {
+    let raw;
+    try {
+        raw = fs.readFileSync(configPath, 'utf8');
+    } catch (err) { return; }
+    if (raw === lastRawConfig) { return; }
+    let next;
+    try {
+        next = JSON.parse(raw);
+    } catch (err) { return; /* 编辑器写入中间态，等下一次轮询 */ }
+    if (!next || typeof next !== 'object') { return; }
+    lastRawConfig = raw;
+    Object.keys(next).forEach(function (key) {
+        if (key === 'host' || key === 'port') { return; /* 监听地址与端口修改需重启 */ }
+        config[key] = next[key];
+    });
+    sse.broadcastConfig(ctx.publicConfig());
+    console.log('[T3-Core] 配置已热更新');
+}
+
+fs.watchFile(configPath, { interval: 800 }, syncConfigFromDisk);
+
 // 在 FiveM 中停止资源时关闭网站
 if (typeof on === 'function' && typeof GetCurrentResourceName === 'function') {
     on('onResourceStop', function (resourceName) {
         if (resourceName !== GetCurrentResourceName()) { return; }
+        fs.unwatchFile(configPath, syncConfigFromDisk);
         sse.closeAll();
         server.close();
         console.log('[T3-Core] 网站已停止');
