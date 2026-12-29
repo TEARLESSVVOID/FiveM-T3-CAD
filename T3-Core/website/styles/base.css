@@ -135,3 +135,61 @@ a {
         transform: translateY(0);
     }
 }
+
+/* ---------- Cookie 征询横幅（门户/部门/后台三页共用） ---------- */
+.consent-banner {
+    position: fixed;
+    left: 20px;
+    bottom: 20px;
+    z-index: 300;
+    max-width: 380px;
+    padding: 14px 16px;
+    background: var(--surface-2);
+    border: 1px solid var(--hairline-strong);
+    border-left: 2px solid var(--accent);
+    border-radius: 8px;
+    box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.7);
+    animation: consent-in 0.25s var(--ease);
+}
+
+.consent-text {
+    margin: 0 0 10px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-1);
+}
+
+.consent-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.consent-btn {
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--hairline-strong);
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+
+.consent-btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #101114;
+}
+
+.consent-btn-primary:hover { filter: brightness(1.08); }
+
+.consent-btn-ghost {
+    background: transparent;
+    color: var(--text-1);
+}
+
+.consent-btn-ghost:hover { background: rgba(255, 255, 255, 0.06); }
+
+@keyframes consent-in {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}

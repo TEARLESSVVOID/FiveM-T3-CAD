@@ -1422,6 +1422,24 @@ a.btn {
     to { opacity: 1; transform: translateY(0); }
 }
 
+/* 实时同步挂起提示：面板有未保存修改时远端更新被挂起，保存或离开后自动应用 */
+.sync-banner {
+    position: fixed;
+    right: 20px;
+    bottom: 70px;
+    z-index: 199;
+    max-width: 340px;
+    padding: 10px 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--hairline-strong);
+    border-left: 2px solid var(--accent);
+    border-radius: 8px;
+    box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.7);
+    font-size: 13px;
+    color: var(--text-1);
+    animation: toast-in 0.22s var(--ease);
+}
+
 .modal-root {
     position: fixed;
     inset: 0;

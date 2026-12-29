@@ -12,7 +12,7 @@
             "salt": "b64807ac9b0b4a9e203519ce324a849f",
             "disabled": false,
             "createdAt": 1798485249951,
-            "lastLogin": 1798511249603,
+            "lastLogin": 1798521612813,
             "status": "active"
         }
     ],
@@ -232,30 +232,6 @@
             "url": "",
             "color": "#8b929c",
             "icon": "broadcast"
-        },
-        {
-            "id": "sb_c5ca6b49",
-            "label": "Parity Beep",
-            "tone": "beep",
-            "url": "",
-            "color": "#8b929c",
-            "icon": "bell"
-        },
-        {
-            "id": "sb_3bdf2068",
-            "label": "Parity Beep",
-            "tone": "beep",
-            "url": "",
-            "color": "#8b929c",
-            "icon": "bell"
-        },
-        {
-            "id": "sb_97d7b371",
-            "label": "Parity Beep",
-            "tone": "beep",
-            "url": "",
-            "color": "#8b929c",
-            "icon": "bell"
         }
     ],
     "quickIntel": [
@@ -309,7 +285,7 @@
             "title": "Burglary",
             "cls": "Felony",
             "chargeType": "Felony",
-            "bondType": "Citation Release",
+            "bondType": "",
             "fine": 5000,
             "jailMonths": 36,
             "description": "Unlawful entry into a structure with intent to commit a crime."
@@ -320,7 +296,7 @@
             "title": "Basic Speed Law",
             "cls": "Infraction",
             "chargeType": "Infraction",
-            "bondType": "Citation Release",
+            "bondType": "",
             "fine": 250,
             "jailMonths": 0,
             "description": "Driving at a speed unsafe for current conditions."
@@ -331,7 +307,7 @@
             "title": "Assault",
             "cls": "Misdemeanor",
             "chargeType": "Misdemeanor",
-            "bondType": "Citation Release",
+            "bondType": "",
             "fine": 1500,
             "jailMonths": 6,
             "description": "Unlawful attempt to injure another person."
@@ -362,6 +338,14 @@
                 {
                     "label": "name",
                     "placeholder": "name"
+                },
+                {
+                    "label": "dob",
+                    "placeholder": "dob"
+                },
+                {
+                    "label": "license",
+                    "placeholder": "license"
                 }
             ]
         },
@@ -373,6 +357,18 @@
                 {
                     "label": "plate",
                     "placeholder": "plate"
+                },
+                {
+                    "label": "vin",
+                    "placeholder": "vin"
+                },
+                {
+                    "label": "make",
+                    "placeholder": "make"
+                },
+                {
+                    "label": "model",
+                    "placeholder": "model"
                 }
             ]
         },
@@ -384,51 +380,14 @@
                 {
                     "label": "street",
                     "placeholder": "street"
-                }
-            ]
-        },
-        {
-            "id": "st_aybonc",
-            "label": "Vehicle Parity",
-            "mode": "advanced",
-            "fields": [
-                {
-                    "label": "Plate",
-                    "placeholder": ""
                 },
                 {
-                    "label": "VIN",
-                    "placeholder": ""
-                }
-            ]
-        },
-        {
-            "id": "st_rcwce3",
-            "label": "Vehicle Parity",
-            "mode": "advanced",
-            "fields": [
-                {
-                    "label": "Plate",
-                    "placeholder": ""
+                    "label": "city",
+                    "placeholder": "city"
                 },
                 {
-                    "label": "VIN",
-                    "placeholder": ""
-                }
-            ]
-        },
-        {
-            "id": "st_ls6qfb",
-            "label": "Vehicle Parity",
-            "mode": "advanced",
-            "fields": [
-                {
-                    "label": "Plate",
-                    "placeholder": ""
-                },
-                {
-                    "label": "VIN",
-                    "placeholder": ""
+                    "label": "postal",
+                    "placeholder": "postal"
                 }
             ]
         }
@@ -506,946 +465,15 @@
     },
     "logs": [
         {
-            "id": "log_f093662a",
-            "time": 1798511249603,
+            "id": "log_f531748a",
+            "time": 1798521612813,
             "actor": "admin",
             "action": "account.login",
             "detail": "Signed in to admin"
         },
         {
-            "id": "log_71c0c904",
-            "time": 1798510824538,
-            "actor": "admin",
-            "action": "account.delete",
-            "detail": "Deleted account t3rec"
-        },
-        {
-            "id": "log_5d2a70cc",
-            "time": 1798510824499,
-            "actor": "admin",
-            "action": "account.login",
-            "detail": "Signed in to admin"
-        },
-        {
-            "id": "log_1e041bb8",
-            "time": 1798510824132,
-            "actor": "t3rec",
-            "action": "account.login",
-            "detail": "Signed in to admin"
-        },
-        {
-            "id": "log_45a26eff",
-            "time": 1798510823855,
-            "actor": "admin",
-            "action": "account.create",
-            "detail": "Created account t3rec"
-        },
-        {
-            "id": "log_9f1f7237",
-            "time": 1798510821958,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved agencies (3)"
-        },
-        {
-            "id": "log_81744e13",
-            "time": 1798510821944,
-            "actor": "admin",
-            "action": "config.update",
-            "detail": "Updated departments"
-        },
-        {
-            "id": "log_29da3d65",
-            "time": 1798510821095,
-            "actor": "admin",
-            "action": "account.login",
-            "detail": "Signed in to admin"
-        },
-        {
-            "id": "log_ca2ba72e",
-            "time": 1798510772830,
-            "actor": "admin",
-            "action": "account.delete",
-            "detail": "Deleted account t3rec"
-        },
-        {
-            "id": "log_75ace70d",
-            "time": 1798510772783,
-            "actor": "admin",
-            "action": "account.login",
-            "detail": "Signed in to admin"
-        },
-        {
-            "id": "log_25012fbc",
-            "time": 1798510772421,
-            "actor": "t3rec",
-            "action": "account.login",
-            "detail": "Signed in to admin"
-        },
-        {
-            "id": "log_d57bf757",
-            "time": 1798510772153,
-            "actor": "admin",
-            "action": "account.create",
-            "detail": "Created account t3rec"
-        },
-        {
-            "id": "log_bdbe14f1",
-            "time": 1798510770276,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved agencies (2)"
-        },
-        {
-            "id": "log_08550da3",
-            "time": 1798510770263,
-            "actor": "admin",
-            "action": "config.update",
-            "detail": "Updated departments"
-        },
-        {
-            "id": "log_75da73af",
-            "time": 1798510769565,
-            "actor": "admin",
-            "action": "account.delete",
-            "detail": "Deleted account t3rec"
-        },
-        {
-            "id": "log_b8c1fbcd",
-            "time": 1798510769491,
-            "actor": "admin",
-            "action": "account.login",
-            "detail": "Signed in to admin"
-        },
-        {
-            "id": "log_faf16828",
-            "time": 1798510748046,
-            "actor": "t3rec",
-            "action": "account.login",
-            "detail": "Signed in to admin"
-        },
-        {
-            "id": "log_680d6e48",
-            "time": 1798510747772,
-            "actor": "admin",
-            "action": "account.create",
-            "detail": "Created account t3rec"
-        },
-        {
-            "id": "log_f597502d",
-            "time": 1798510716168,
-            "actor": "admin",
-            "action": "account.login",
-            "detail": "Signed in to admin"
-        },
-        {
-            "id": "log_46ea2745",
-            "time": 1798510696983,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved inferno (settings)"
-        },
-        {
-            "id": "log_d2ea4453",
-            "time": 1798510695582,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved discordRich (settings)"
-        },
-        {
-            "id": "log_378cc80a",
-            "time": 1798510694516,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved servers (1)"
-        },
-        {
-            "id": "log_a9706c8d",
-            "time": 1798510694167,
-            "actor": "admin",
-            "action": "key.delete",
-            "detail": "Deleted key \"WebAPI Key\""
-        },
-        {
-            "id": "log_fc96075c",
-            "time": 1798510693317,
-            "actor": "admin",
-            "action": "key.create",
-            "detail": "Created key \"WebAPI Key\""
-        },
-        {
-            "id": "log_962e40f3",
-            "time": 1798510692549,
-            "actor": "admin",
-            "action": "integration.api_key",
-            "detail": "Regenerated community API key"
-        },
-        {
-            "id": "log_517982cd",
-            "time": 1798510691330,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved discordRoleSync (settings)"
-        },
-        {
-            "id": "log_66da3b0f",
-            "time": 1798510691315,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved discord (settings)"
-        },
-        {
-            "id": "log_605f17eb",
-            "time": 1798510690479,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved discordRoleSync (settings)"
-        },
-        {
-            "id": "log_15c55e0b",
-            "time": 1798510690465,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved discord (settings)"
-        },
-        {
-            "id": "log_5f57c961",
-            "time": 1798510689399,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved datasyncSettings (settings)"
-        },
-        {
-            "id": "log_c90f71bc",
-            "time": 1798510688267,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved fivemSettings (settings)"
-        },
-        {
-            "id": "log_b874159a",
-            "time": 1798510687903,
-            "actor": "admin",
-            "action": "account.delete",
-            "detail": "Deleted account t3other"
-        },
-        {
-            "id": "log_770cd960",
-            "time": 1798510687539,
-            "actor": "admin",
-            "action": "account.create",
-            "detail": "Created account t3other"
-        },
-        {
-            "id": "log_9673e2d7",
-            "time": 1798510686633,
-            "actor": "admin",
-            "action": "danger.wipe",
-            "detail": "Wiped: records:warrants"
-        },
-        {
-            "id": "log_f0e4e79b",
-            "time": 1798510686187,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved records (settings)"
-        },
-        {
-            "id": "log_62b8b347",
-            "time": 1798510684583,
-            "actor": "admin",
-            "action": "records.reindex",
-            "detail": "Re-indexed 2 records"
-        },
-        {
-            "id": "log_1d18f1da",
-            "time": 1798510680950,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved searchTypes (6)"
-        },
-        {
-            "id": "log_58857f55",
-            "time": 1798510679435,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved penalCodes (3)"
-        },
-        {
-            "id": "log_6b711ad9",
-            "time": 1798510679431,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved bondTypes (8)"
-        },
-        {
-            "id": "log_f3d97c1b",
-            "time": 1798510679418,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved chargeTypes (5)"
-        },
-        {
-            "id": "log_84dabdca",
-            "time": 1798510678283,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved tenCodes (6)"
-        },
-        {
-            "id": "log_dcefb4fc",
-            "time": 1798510677183,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved recordAutomations (4)"
-        },
-        {
-            "id": "log_734b5871",
-            "time": 1798510675900,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved rapidIq (settings)"
-        },
-        {
-            "id": "log_64f4201f",
-            "time": 1798510674585,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved soundboard (7)"
-        },
-        {
-            "id": "log_7fc39676",
-            "time": 1798510673466,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved sounds (settings)"
-        },
-        {
-            "id": "log_df6ce4e4",
-            "time": 1798510672733,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved sounds (settings)"
-        },
-        {
-            "id": "log_6161bc8e",
-            "time": 1798510671063,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved callTypes (7)"
-        },
-        {
-            "id": "log_80cc0bf9",
-            "time": 1798510671052,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved callLayouts (3)"
-        },
-        {
-            "id": "log_212db8fd",
-            "time": 1798510669818,
-            "actor": "admin",
-            "action": "config.update",
-            "detail": "Updated community"
-        },
-        {
-            "id": "log_5181644d",
-            "time": 1798510669441,
-            "actor": "admin",
-            "action": "config.update",
-            "detail": "Updated portal"
-        },
-        {
-            "id": "log_6ceeef02",
-            "time": 1798510668737,
-            "actor": "admin",
-            "action": "config.update",
-            "detail": "Updated discordUrl, portal"
-        },
-        {
-            "id": "log_4cb16e98",
-            "time": 1798510667668,
-            "actor": "admin",
-            "action": "config.update",
-            "detail": "Updated theme, geo"
-        },
-        {
-            "id": "log_835482d5",
-            "time": 1798510667222,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved limits (settings)"
-        },
-        {
-            "id": "log_054b563d",
-            "time": 1798510666533,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved limits (settings)"
-        },
-        {
-            "id": "log_3fc52a77",
-            "time": 1798510665500,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved unitAssignments (5)"
-        },
-        {
-            "id": "log_1bce5d6c",
-            "time": 1798510665085,
-            "actor": "admin",
-            "action": "key.delete",
-            "detail": "Deleted key \"Parity Key\""
-        },
-        {
-            "id": "log_154e097a",
-            "time": 1798510664253,
-            "actor": "admin",
-            "action": "key.create",
-            "detail": "Created key \"Parity Key\""
-        },
-        {
-            "id": "log_f221b3a6",
-            "time": 1798510663805,
-            "actor": "admin",
-            "action": "account.delete",
-            "detail": "Deleted account t3ban"
-        },
-        {
-            "id": "log_f760656a",
-            "time": 1798510662650,
-            "actor": "admin",
-            "action": "account.update",
-            "detail": "Updated account t3ban"
-        },
-        {
-            "id": "log_368c697b",
-            "time": 1798510661829,
-            "actor": "admin",
-            "action": "account.create",
-            "detail": "Created account t3ban"
-        },
-        {
-            "id": "log_83217781",
-            "time": 1798510661371,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved discordRoleSync (settings)"
-        },
-        {
-            "id": "log_be6dd02f",
-            "time": 1798510661362,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved inferno (settings)"
-        },
-        {
-            "id": "log_401f59fc",
-            "time": 1798510661319,
-            "actor": "admin",
-            "action": "account.login",
-            "detail": "Signed in to admin"
-        },
-        {
-            "id": "log_51c381fc",
-            "time": 1798510605554,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved inferno (settings)"
-        },
-        {
-            "id": "log_0b4bbdf3",
-            "time": 1798510604171,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved discordRich (settings)"
-        },
-        {
-            "id": "log_475feafb",
-            "time": 1798510603089,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved servers (1)"
-        },
-        {
-            "id": "log_038e6f6c",
-            "time": 1798510602733,
-            "actor": "admin",
-            "action": "key.delete",
-            "detail": "Deleted key \"WebAPI Key\""
-        },
-        {
-            "id": "log_9b88cee4",
-            "time": 1798510601890,
-            "actor": "admin",
-            "action": "key.create",
-            "detail": "Created key \"WebAPI Key\""
-        },
-        {
-            "id": "log_1630aaa7",
-            "time": 1798510601126,
-            "actor": "admin",
-            "action": "integration.api_key",
-            "detail": "Regenerated community API key"
-        },
-        {
-            "id": "log_baeb5e33",
-            "time": 1798510569538,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved datasyncSettings (settings)"
-        },
-        {
-            "id": "log_4a3afbd5",
-            "time": 1798510568408,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved fivemSettings (settings)"
-        },
-        {
-            "id": "log_178f7281",
-            "time": 1798510568025,
-            "actor": "admin",
-            "action": "account.delete",
-            "detail": "Deleted account t3other"
-        },
-        {
-            "id": "log_b9dba816",
-            "time": 1798510537688,
-            "actor": "admin",
-            "action": "account.create",
-            "detail": "Created account t3other"
-        },
-        {
-            "id": "log_f700acd5",
-            "time": 1798510536788,
-            "actor": "admin",
-            "action": "danger.wipe",
-            "detail": "Wiped: records:warrants"
-        },
-        {
-            "id": "log_bf771c92",
-            "time": 1798510536376,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved records (settings)"
-        },
-        {
-            "id": "log_d47874a7",
-            "time": 1798510534822,
-            "actor": "admin",
-            "action": "records.reindex",
-            "detail": "Re-indexed 2 records"
-        },
-        {
-            "id": "log_ad217a8d",
-            "time": 1798510534108,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved searchTypes (5)"
-        },
-        {
-            "id": "log_1d9186b5",
-            "time": 1798510532607,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved penalCodes (3)"
-        },
-        {
-            "id": "log_f7ae0678",
-            "time": 1798510532603,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved bondTypes (8)"
-        },
-        {
-            "id": "log_950892e5",
-            "time": 1798510532591,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved chargeTypes (5)"
-        },
-        {
-            "id": "log_93abd318",
-            "time": 1798510531458,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved tenCodes (6)"
-        },
-        {
-            "id": "log_2d372408",
-            "time": 1798510530357,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved recordAutomations (3)"
-        },
-        {
-            "id": "log_054daae8",
-            "time": 1798510529059,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved rapidIq (settings)"
-        },
-        {
-            "id": "log_59d561e2",
-            "time": 1798510527758,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved soundboard (6)"
-        },
-        {
-            "id": "log_ff86dbd7",
-            "time": 1798510526674,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved sounds (settings)"
-        },
-        {
-            "id": "log_5a51079c",
-            "time": 1798510525940,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved sounds (settings)"
-        },
-        {
-            "id": "log_8bbe53f4",
-            "time": 1798510523824,
-            "actor": "admin",
-            "action": "config.update",
-            "detail": "Updated community"
-        },
-        {
-            "id": "log_ab840cd3",
-            "time": 1798510523458,
-            "actor": "admin",
-            "action": "config.update",
-            "detail": "Updated portal"
-        },
-        {
-            "id": "log_e1715a07",
-            "time": 1798510522775,
-            "actor": "admin",
-            "action": "config.update",
-            "detail": "Updated discordUrl, portal"
-        },
-        {
-            "id": "log_7101b4c9",
-            "time": 1798510521710,
-            "actor": "admin",
-            "action": "config.update",
-            "detail": "Updated theme, geo"
-        },
-        {
-            "id": "log_58e7c713",
-            "time": 1798510521225,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved limits (settings)"
-        },
-        {
-            "id": "log_a8db124b",
-            "time": 1798510520539,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved limits (settings)"
-        },
-        {
-            "id": "log_a074cc03",
-            "time": 1798510519507,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved unitAssignments (4)"
-        },
-        {
-            "id": "log_77002360",
-            "time": 1798510519106,
-            "actor": "admin",
-            "action": "key.delete",
-            "detail": "Deleted key \"Parity Key\""
-        },
-        {
-            "id": "log_285dfdb1",
-            "time": 1798510518274,
-            "actor": "admin",
-            "action": "key.create",
-            "detail": "Created key \"Parity Key\""
-        },
-        {
-            "id": "log_99189bd3",
-            "time": 1798510517856,
-            "actor": "admin",
-            "action": "account.delete",
-            "detail": "Deleted account t3ban"
-        },
-        {
-            "id": "log_38e60c30",
-            "time": 1798510516691,
-            "actor": "admin",
-            "action": "account.update",
-            "detail": "Updated account t3ban"
-        },
-        {
-            "id": "log_00b7f50e",
-            "time": 1798510515869,
-            "actor": "admin",
-            "action": "account.create",
-            "detail": "Created account t3ban"
-        },
-        {
-            "id": "log_30faa3bd",
-            "time": 1798510515411,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved discordRoleSync (settings)"
-        },
-        {
-            "id": "log_5449b413",
-            "time": 1798510515400,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved inferno (settings)"
-        },
-        {
-            "id": "log_89705579",
-            "time": 1798510515359,
-            "actor": "admin",
-            "action": "account.login",
-            "detail": "Signed in to admin"
-        },
-        {
-            "id": "log_0b8e5b8f",
-            "time": 1798510489166,
-            "actor": "admin",
-            "action": "account.login",
-            "detail": "Signed in to admin"
-        },
-        {
-            "id": "log_fb7be1d2",
-            "time": 1798510478294,
-            "actor": "admin",
-            "action": "account.login",
-            "detail": "Signed in to admin"
-        },
-        {
-            "id": "log_86ef6a76",
-            "time": 1798510460210,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved inferno (settings)"
-        },
-        {
-            "id": "log_1aa817e0",
-            "time": 1798510458977,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved discordRich (settings)"
-        },
-        {
-            "id": "log_482bae86",
-            "time": 1798510457909,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved servers (1)"
-        },
-        {
-            "id": "log_aad562b3",
-            "time": 1798510457542,
-            "actor": "admin",
-            "action": "key.delete",
-            "detail": "Deleted key \"WebAPI Key\""
-        },
-        {
-            "id": "log_44c86de3",
-            "time": 1798510456711,
-            "actor": "admin",
-            "action": "key.create",
-            "detail": "Created key \"WebAPI Key\""
-        },
-        {
-            "id": "log_c5acd41b",
-            "time": 1798510455946,
-            "actor": "admin",
-            "action": "integration.api_key",
-            "detail": "Regenerated community API key"
-        },
-        {
-            "id": "log_1803bc8f",
-            "time": 1798510423227,
-            "actor": "admin",
-            "action": "danger.wipe",
-            "detail": "Wiped: records:warrants"
-        },
-        {
-            "id": "log_99d20ae6",
-            "time": 1798510422800,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved records (settings)"
-        },
-        {
-            "id": "log_cb29287a",
-            "time": 1798510421177,
-            "actor": "admin",
-            "action": "records.reindex",
-            "detail": "Re-indexed 2 records"
-        },
-        {
-            "id": "log_aec85125",
-            "time": 1798510420479,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved searchTypes (4)"
-        },
-        {
-            "id": "log_bce941e1",
-            "time": 1798510388666,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved tenCodes (6)"
-        },
-        {
-            "id": "log_74af6037",
-            "time": 1798510387546,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved recordAutomations (2)"
-        },
-        {
-            "id": "log_0be9928f",
-            "time": 1798510386253,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved rapidIq (settings)"
-        },
-        {
-            "id": "log_f6c446bb",
-            "time": 1798510384947,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved soundboard (5)"
-        },
-        {
-            "id": "log_6464db0e",
-            "time": 1798510383848,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved sounds (settings)"
-        },
-        {
-            "id": "log_40988a87",
-            "time": 1798510383097,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved sounds (settings)"
-        },
-        {
-            "id": "log_6df76adc",
-            "time": 1798510381395,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved callTypes (7)"
-        },
-        {
-            "id": "log_e5b4ea78",
-            "time": 1798510381384,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved callLayouts (2)"
-        },
-        {
-            "id": "log_5cac4362",
-            "time": 1798510380132,
-            "actor": "admin",
-            "action": "config.update",
-            "detail": "Updated community"
-        },
-        {
-            "id": "log_e232de96",
-            "time": 1798510379756,
-            "actor": "admin",
-            "action": "config.update",
-            "detail": "Updated portal"
-        },
-        {
-            "id": "log_3e177e88",
-            "time": 1798510379066,
-            "actor": "admin",
-            "action": "config.update",
-            "detail": "Updated discordUrl, portal"
-        },
-        {
-            "id": "log_cd96f850",
-            "time": 1798510378000,
-            "actor": "admin",
-            "action": "config.update",
-            "detail": "Updated theme, geo"
-        },
-        {
-            "id": "log_e8e3c6f1",
-            "time": 1798510377508,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved limits (settings)"
-        },
-        {
-            "id": "log_439951b8",
-            "time": 1798510376813,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved limits (settings)"
-        },
-        {
-            "id": "log_ff7f5c1d",
-            "time": 1798510375765,
-            "actor": "admin",
-            "action": "data.update",
-            "detail": "Saved unitAssignments (3)"
-        },
-        {
-            "id": "log_96d71a1d",
-            "time": 1798510344978,
-            "actor": "admin",
-            "action": "account.delete",
-            "detail": "Deleted account t3ban"
-        },
-        {
-            "id": "log_5121af4c",
-            "time": 1798510343815,
-            "actor": "admin",
-            "action": "account.update",
-            "detail": "Updated account t3ban"
-        },
-        {
-            "id": "log_6b01839c",
-            "time": 1798510342996,
-            "actor": "admin",
-            "action": "account.create",
-            "detail": "Created account t3ban"
-        },
-        {
-            "id": "log_7199f382",
-            "time": 1798510342490,
-            "actor": "admin",
-            "action": "account.login",
-            "detail": "Signed in to admin"
-        },
-        {
-            "id": "log_5f525e82",
-            "time": 1798510222389,
-            "actor": "admin",
-            "action": "account.login",
-            "detail": "Signed in to admin"
-        },
-        {
-            "id": "log_6e404d7a",
-            "time": 1798510204540,
-            "actor": "admin",
-            "action": "account.login",
-            "detail": "Signed in to admin"
-        },
-        {
-            "id": "log_19f37736",
-            "time": 1798489573180,
+            "id": "log_76f618e6",
+            "time": 1798521591139,
             "actor": "admin",
             "action": "account.login",
             "detail": "Signed in to admin"
@@ -1640,93 +668,44 @@
             "detail": "Community initialized"
         }
     ],
-    "discord": {
-        "webhookUrl": "",
-        "alerts": {
-            "call": true,
-            "unit": true,
-            "record": false,
-            "audit": false
-        },
-        "banner": false
-    },
-    "servers": [
-        {
-            "id": "srv_41f873d0",
-            "name": "Main server",
-            "description": "Main RP server",
-            "connectUrl": "",
-            "enabled": true
-        }
-    ],
     "unitAssignments": [
         {
-            "id": "ua_b58adef9",
+            "id": "ua_d5340a2f",
             "username": "admin",
             "callsign": "A-01",
             "assignment": "Patrol — Central"
         },
         {
-            "id": "ua_ffaa3f7f",
+            "id": "ua_a796652f",
             "username": "jdoe",
             "callsign": "A-02",
             "assignment": "Patrol — West"
-        },
-        {
-            "id": "ua_c4871654",
-            "username": "t3user",
-            "callsign": "Z-99",
-            "assignment": "Parity patrol"
-        },
-        {
-            "id": "ua_200d86b8",
-            "username": "t3user",
-            "callsign": "Z-99",
-            "assignment": "Parity patrol"
-        },
-        {
-            "id": "ua_2b563473",
-            "username": "t3user",
-            "callsign": "Z-99",
-            "assignment": "Parity patrol"
         }
     ],
     "agencies": [
         {
-            "id": "ag_2b8028f7",
+            "id": "ag_92e17645",
             "name": "San Diego Police Department",
             "description": "Primary law enforcement agency",
-            "color": "#5f7ea8"
-        },
-        {
-            "id": "ag_f5gncd",
-            "name": "Parity Agency",
-            "description": "",
-            "color": "#5f7ea8"
-        },
-        {
-            "id": "ag_b0ceub",
-            "name": "Parity Agency",
-            "description": "",
             "color": "#5f7ea8"
         }
     ],
     "callLayouts": [
         {
-            "id": "cl_dd408754",
+            "id": "cl_7a8efc65",
             "name": "Default call layout",
             "default": true,
             "sections": [
                 {
-                    "id": "sec_42cade76",
+                    "id": "sec_d76af560",
                     "title": "Call Origin",
                     "areas": [
                         {
-                            "id": "area_d3bfe6af",
+                            "id": "area_05c2494a",
                             "title": "Origin",
                             "fields": [
                                 {
-                                    "id": "fld_b41c19c6",
+                                    "id": "fld_a1000dcf",
                                     "label": "Origin",
                                     "type": "text",
                                     "placeholder": "Example value"
@@ -1736,21 +715,21 @@
                     ]
                 },
                 {
-                    "id": "sec_32517fc1",
+                    "id": "sec_5ea1d738",
                     "title": "Call Status",
                     "areas": [
                         {
-                            "id": "area_c0751a5c",
+                            "id": "area_c1487880",
                             "title": "Status",
                             "fields": [
                                 {
-                                    "id": "fld_03dfb733",
+                                    "id": "fld_cf393415",
                                     "label": "Call Status",
                                     "type": "text",
                                     "placeholder": "Pending"
                                 },
                                 {
-                                    "id": "fld_6b21b321",
+                                    "id": "fld_e447ffc7",
                                     "label": "Priority",
                                     "type": "number",
                                     "placeholder": "1"
@@ -1760,27 +739,27 @@
                     ]
                 },
                 {
-                    "id": "sec_634dedbd",
+                    "id": "sec_7430e11a",
                     "title": "Location",
                     "areas": [
                         {
-                            "id": "area_ad3ec6aa",
+                            "id": "area_d49f9293",
                             "title": "Location",
                             "fields": [
                                 {
-                                    "id": "fld_7aca58fa",
+                                    "id": "fld_b84069ed",
                                     "label": "Postal",
                                     "type": "text",
                                     "placeholder": "Postal code"
                                 },
                                 {
-                                    "id": "fld_2001a672",
+                                    "id": "fld_d012fac1",
                                     "label": "Block",
                                     "type": "text",
                                     "placeholder": "Street block"
                                 },
                                 {
-                                    "id": "fld_19cd5385",
+                                    "id": "fld_7960a085",
                                     "label": "Address",
                                     "type": "text",
                                     "placeholder": "Full address"
@@ -1790,86 +769,36 @@
                     ]
                 },
                 {
-                    "id": "sec_d80a1c23",
+                    "id": "sec_716442d0",
                     "title": "Call Details",
                     "areas": [
                         {
-                            "id": "area_84511adc",
+                            "id": "area_98ab203e",
                             "title": "Details",
                             "fields": [
                                 {
-                                    "id": "fld_4ff17886",
+                                    "id": "fld_35d4b69d",
                                     "label": "Call Title",
                                     "type": "text",
                                     "placeholder": "Call title"
                                 },
                                 {
-                                    "id": "fld_ef146a55",
+                                    "id": "fld_89d46744",
                                     "label": "10-Codes",
                                     "type": "text",
                                     "placeholder": "10-Codes"
                                 },
                                 {
-                                    "id": "fld_fa15f242",
+                                    "id": "fld_cfe42899",
                                     "label": "Units",
                                     "type": "text",
                                     "placeholder": "Assigned units"
                                 },
                                 {
-                                    "id": "fld_ea838292",
+                                    "id": "fld_65696dff",
                                     "label": "Call Description",
                                     "type": "textarea",
                                     "placeholder": "Describe the call"
-                                }
-                            ]
-                        }
-                    ]
-                }
-            ]
-        },
-        {
-            "id": "cl_nz6pv3",
-            "name": "New layout",
-            "default": false,
-            "sections": [
-                {
-                    "id": "sec_efxu2o",
-                    "title": "New section",
-                    "areas": [
-                        {
-                            "id": "area_ybvk4f",
-                            "title": "Area",
-                            "fields": [
-                                {
-                                    "id": "fld_cfxo3u",
-                                    "label": "",
-                                    "type": "text",
-                                    "placeholder": ""
-                                }
-                            ]
-                        }
-                    ]
-                }
-            ]
-        },
-        {
-            "id": "cl_bvb1ql",
-            "name": "New layout",
-            "default": false,
-            "sections": [
-                {
-                    "id": "sec_0pc0nf",
-                    "title": "New section",
-                    "areas": [
-                        {
-                            "id": "area_fij2v4",
-                            "title": "Area",
-                            "fields": [
-                                {
-                                    "id": "fld_xm2kig",
-                                    "label": "",
-                                    "type": "text",
-                                    "placeholder": ""
                                 }
                             ]
                         }
@@ -1880,7 +809,7 @@
     ],
     "recordAutomations": [
         {
-            "id": "ra_246d4059",
+            "id": "ra_a713e840",
             "name": "Mark incident reviewed",
             "recordType": "Incident Report",
             "trigger": "saved",
@@ -1898,39 +827,31 @@
                     "value": "Reviewed"
                 }
             ]
+        }
+    ],
+    "discord": {
+        "webhookUrl": "",
+        "alerts": {
+            "call": true,
+            "unit": true,
+            "record": false,
+            "audit": false
         },
+        "banner": true
+    },
+    "servers": [
         {
-            "id": "ra_3w38c7",
-            "name": "",
-            "recordType": "Incident Report",
-            "trigger": "saved",
-            "enabled": true,
-            "conditions": [],
-            "updates": []
-        },
-        {
-            "id": "ra_xov1kb",
-            "name": "",
-            "recordType": "Incident Report",
-            "trigger": "saved",
-            "enabled": true,
-            "conditions": [],
-            "updates": []
-        },
-        {
-            "id": "ra_b1y0eh",
-            "name": "",
-            "recordType": "Incident Report",
-            "trigger": "saved",
-            "enabled": true,
-            "conditions": [],
-            "updates": []
+            "id": "srv_3c96f2e6",
+            "name": "Main server",
+            "description": "Default server description",
+            "connectUrl": "",
+            "enabled": true
         }
     ],
     "rapidIq": {
         "questions": [
             {
-                "id": "rq_ac6418f9",
+                "id": "rq_09ee5360",
                 "key": "aed",
                 "text": "Is there a defibrillator (AED) available?",
                 "answerType": "truefalse",
@@ -1946,14 +867,14 @@
                 ]
             },
             {
-                "id": "rq_9696c400",
+                "id": "rq_d9208cba",
                 "key": "age",
                 "text": "What is the patient's age?",
                 "answerType": "number",
                 "options": []
             },
             {
-                "id": "rq_59003e60",
+                "id": "rq_014440fe",
                 "key": "sex",
                 "text": "What is the patient's sex?",
                 "answerType": "multiplechoice",
@@ -1973,7 +894,7 @@
                 ]
             },
             {
-                "id": "rq_fac33beb",
+                "id": "rq_febc0ca5",
                 "key": "conscious",
                 "text": "Is the patient conscious?",
                 "answerType": "truefalse",
@@ -1989,7 +910,7 @@
                 ]
             },
             {
-                "id": "rq_9c29e089",
+                "id": "rq_e21dcd35",
                 "key": "breathing",
                 "text": "Is the patient breathing?",
                 "answerType": "truefalse",
@@ -2005,7 +926,7 @@
                 ]
             },
             {
-                "id": "rq_79b8352b",
+                "id": "rq_6dea1fad",
                 "key": "bleeding",
                 "text": "Is there severe bleeding?",
                 "answerType": "truefalse",
@@ -2021,7 +942,7 @@
                 ]
             },
             {
-                "id": "rq_2291ed65",
+                "id": "rq_acd15bb3",
                 "key": "aicd",
                 "text": "Does the patient have an AICD?",
                 "answerType": "truefalse",
@@ -2037,102 +958,54 @@
                 ]
             },
             {
-                "id": "rq_01ea93f2",
+                "id": "rq_3cf45dd8",
                 "key": "allergies",
                 "text": "Does the patient have any known allergies?",
                 "answerType": "text",
                 "options": []
             },
             {
-                "id": "rq_fd2a7c9a",
+                "id": "rq_44b9aa1c",
                 "key": "medications",
                 "text": "What medications is the patient taking?",
                 "answerType": "text",
                 "options": []
             },
             {
-                "id": "rq_1c657449",
+                "id": "rq_fc2d575b",
                 "key": "pain",
                 "text": "Rate the patient's pain level (0-10).",
                 "answerType": "number",
                 "options": []
-            },
-            {
-                "id": "rq_w1c5r4",
-                "key": "aed",
-                "text": "Is there a defibrillator (AED) available?",
-                "answerType": "truefalse",
-                "options": [
-                    {
-                        "value": "yes",
-                        "label": "Yes"
-                    },
-                    {
-                        "value": "no",
-                        "label": "No"
-                    }
-                ]
-            },
-            {
-                "id": "rq_8k2p92",
-                "key": "aed",
-                "text": "Is there a defibrillator (AED) available?",
-                "answerType": "truefalse",
-                "options": [
-                    {
-                        "value": "yes",
-                        "label": "Yes"
-                    },
-                    {
-                        "value": "no",
-                        "label": "No"
-                    }
-                ]
-            },
-            {
-                "id": "rq_kh96ki",
-                "key": "aed",
-                "text": "Is there a defibrillator (AED) available?",
-                "answerType": "truefalse",
-                "options": [
-                    {
-                        "value": "yes",
-                        "label": "Yes"
-                    },
-                    {
-                        "value": "no",
-                        "label": "No"
-                    }
-                ]
             }
         ],
         "defaultPaths": [
             {
-                "id": "rp_77d73792",
+                "id": "rp_a6575b99",
                 "label": "Medical — unconscious",
                 "value": "aed,conscious,breathing"
             },
             {
-                "id": "rp_95d0a8d7",
+                "id": "rp_214d93fc",
                 "label": "Trauma — bleeding",
                 "value": "bleeding,age,sex"
             }
         ],
         "codes": [
             {
-                "id": "rp_24588371",
+                "id": "rp_c6fb163b",
                 "label": "Cardiac Arrest",
                 "value": "CA"
             },
             {
-                "id": "rp_2ff4453e",
+                "id": "rp_75ca861b",
                 "label": "Difficulty Breathing",
                 "value": "DB"
             }
         ],
         "flows": [
             {
-                "id": "rp_d5b46000",
+                "id": "rp_a057a8ee",
                 "label": "Primary survey",
                 "value": "aed → conscious → breathing → bleeding"
             }
@@ -2142,8 +1015,7 @@
         "Misdemeanor",
         "Felony",
         "Infraction",
-        "Warning",
-        "Infraction Test"
+        "Warning"
     ],
     "bondTypes": [
         "Citation Release",
@@ -2158,7 +1030,7 @@
     "records": {
         "civilians": [
             {
-                "id": "rec_209018c1",
+                "id": "rec_645a461e",
                 "name": "John Doe",
                 "dob": "1990-04-12",
                 "job": "Unemployed"
@@ -2166,7 +1038,7 @@
         ],
         "dispatchCalls": [
             {
-                "id": "rec_79846f7e",
+                "id": "rec_040c7fa0",
                 "title": "Welfare check",
                 "location": "1400 Imperial Ave",
                 "status": "Closed"
@@ -2183,10 +1055,10 @@
     },
     "fivemSettings": {
         "enabled": true,
-        "manualPush": true,
+        "manualPush": false,
         "liveMap": true,
         "notifications": true,
-        "ipPort": "198.51.100.7:30120",
+        "ipPort": "",
         "resourceVersion": "1.0.0",
         "plugins": {
             "liveMap": true,
@@ -2196,22 +1068,22 @@
         }
     },
     "datasyncSettings": {
-        "enabled": true,
-        "host": "db2.example.com",
+        "enabled": false,
+        "host": "",
         "port": 3306,
-        "database": "parity_db2",
+        "database": "",
         "characters": true,
         "licenses": true,
         "vehicles": true,
         "records": false
     },
     "discordRich": {
-        "userId": "123456789012345678",
+        "userId": "",
         "iconName": "icon",
         "buttons": [
             {
                 "label": "Learn More",
-                "url": "https://example.com"
+                "url": ""
             },
             {
                 "label": "Join our CAD!",
@@ -2222,37 +1094,16 @@
     "inferno": {
         "nodes": [
             {
-                "id": "nd_sjmtt1",
-                "name": "Fire Pager",
+                "id": "nd_746e37da",
+                "name": "Emergency Services",
                 "parentId": "",
                 "route": "",
-                "priority": 1,
-                "enabled": true
-            },
-            {
-                "id": "nd_69dac9",
-                "name": "Battalion 1",
-                "parentId": "nd_sjmtt1",
-                "route": "fire.b1",
-                "priority": 1,
-                "enabled": true
-            },
-            {
-                "id": "nd_iyzbn0",
-                "name": "EMS Pager",
-                "parentId": "",
-                "route": "",
-                "priority": 1,
+                "priority": 0,
                 "enabled": true
             }
         ]
     },
     "discordRoleSync": {
-        "mappings": [
-            {
-                "discordRole": "Dispatcher",
-                "cadRole": "dispatcher"
-            }
-        ]
+        "mappings": []
     }
 }

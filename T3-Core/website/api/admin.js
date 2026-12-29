@@ -19,9 +19,20 @@ function sessionToken(req) {
     return parseCookies(req.headers.cookie)[COOKIE] || '';
 }
 
+const zlib = require('zlib');
+
 function json(res, code, obj) {
-    res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify(obj));
+    const body = JSON.stringify(obj);
+    const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
+    // 大响应 gzip（res._gzip 由 server.js 按客户端 Accept-Encoding 标记）
+    if (res._gzip && body.length > 1024) {
+        headers['Content-Encoding'] = 'gzip';
+        res.writeHead(code, headers);
+        res.end(zlib.gzipSync(Buffer.from(body), { level: 6 }));
+        return;
+    }
+    res.writeHead(code, headers);
+    res.end(body);
 }
 
 async function readJson(req) {
@@ -63,7 +74,8 @@ module.exports = [{
             const data = admin.publicData();
             const account = data.accounts.find(function (a) { return a.id === s.accountId; });
             if (!account || account.disabled || (account.status && account.status !== 'active')) { return null; }
-            return { token: token, account: account };
+            // ref 指向会话存储原对象：滚动续期时直接改 expires
+            return { token: token, account: account, expires: s.expires, ref: s };
         }
 
         // ---- 公开动作：登录、会话检查 ----
@@ -97,6 +109,13 @@ module.exports = [{
         // ---- 以下动作全部需要登录 ----
         const session = currentSession();
         if (!session) { return json(res, 401, { error: 'Not signed in' }); }
+        // 会话滚动续期：剩余寿命不足一半时顺延到完整 TTL 并重新下发 Cookie，
+        // 活跃用户不会被 12 小时后强制踢下线
+        const remaining = session.expires - Date.now();
+        if (remaining < COOKIE_MAX_AGE * 500) {
+            session.ref.expires = Date.now() + COOKIE_MAX_AGE * 1000;
+            res.setHeader('Set-Cookie', COOKIE + '=' + session.token + '; HttpOnly; Path=/; SameSite=Lax; Max-Age=' + COOKIE_MAX_AGE);
+        }
         const actor = session.account.username;
         const isOwner = session.account.role === 'owner';
 
@@ -258,6 +277,7 @@ module.exports = [{
                 }
                 const result = admin.saveAccount(body, actor);
                 if (result.error) { return json(res, 400, result); }
+                ctx.broadcastAdminChange();
                 json(res, 200, result);
             });
         }
@@ -276,6 +296,7 @@ module.exports = [{
                 }
                 const result = admin.deleteAccount(body.id, actor);
                 if (result.error) { return json(res, 400, result); }
+                ctx.broadcastAdminChange();
                 json(res, 200, result);
             });
         }
@@ -285,6 +306,7 @@ module.exports = [{
             return readJson(req).then(function (body) {
                 const result = admin.createKey(body || {}, actor);
                 if (result.error) { return json(res, 400, result); }
+                ctx.broadcastAdminChange();
                 json(res, 200, result);
             });
         }
@@ -295,6 +317,7 @@ module.exports = [{
                 if (!body || !body.id) { return json(res, 400, { error: 'Bad request' }); }
                 const result = admin.deleteKey(body.id, actor);
                 if (result.error) { return json(res, 400, result); }
+                ctx.broadcastAdminChange();
                 json(res, 200, result);
             });
         }
@@ -306,6 +329,8 @@ module.exports = [{
                 const value = body.value !== undefined ? body.value : body.items;
                 const result = admin.saveCollection(body.name, value, actor);
                 if (result.error) { return json(res, 400, result); }
+                // 集合落盘后广播轻量信号：其他已打开的管理页面实时拉取最新数据
+                ctx.broadcastAdminChange();
                 json(res, 200, result);
             });
         }
@@ -313,6 +338,7 @@ module.exports = [{
         if (action === 'log/clear' && method === 'POST') {
             if (!allow('system')) { return denied('system'); }
             admin.clearLogs(actor);
+            ctx.broadcastAdminChange();
             return json(res, 200, { ok: true });
         }
 
@@ -322,6 +348,7 @@ module.exports = [{
                 if (!body || !Array.isArray(body.targets)) { return json(res, 400, { error: 'Bad request' }); }
                 const result = admin.wipe(body.targets, actor);
                 if (result.error) { return json(res, 400, result); }
+                ctx.broadcastAdminChange();
                 json(res, 200, result);
             });
         }
@@ -332,6 +359,7 @@ module.exports = [{
                 if (!body || !body.accountId) { return json(res, 400, { error: 'Bad request' }); }
                 const result = admin.transfer(body.accountId, actor);
                 if (result.error) { return json(res, 400, result); }
+                ctx.broadcastAdminChange();
                 json(res, 200, result);
             });
         }

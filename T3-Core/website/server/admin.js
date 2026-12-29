@@ -796,11 +796,33 @@ const CLEANERS = {
 
 const COLLECTIONS = Object.keys(CLEANERS);
 
-module.exports = function createAdmin(filePath) {
+module.exports = function createAdmin(filePath, onExternalChange) {
     let data = null;
+    // 磁盘基线：persist 与外部编辑都用它判定文件是否真的变了
+    let diskBaseline = null;
 
     function persist() {
-        fs.writeFileSync(filePath, JSON.stringify(data, null, 4) + '\n');
+        diskBaseline = JSON.stringify(data, null, 4) + '\n';
+        fs.writeFileSync(filePath, diskBaseline);
+    }
+
+    // 外部直接编辑 admin.json 的热重载：重载后广播信号，管理页实时跟随
+    // （没有这一步，运行中的服务会用内存缓存覆盖外部修改）
+    fs.watchFile(filePath, { interval: 300 }, function () {
+        if (!data) { return; }
+        let raw;
+        try { raw = fs.readFileSync(filePath, 'utf8'); } catch (err) { return; }
+        if (raw === diskBaseline) { return; }
+        let parsed;
+        try { parsed = JSON.parse(raw); } catch (err) { return; /* 编辑器写入中间态，等下次轮询 */ }
+        if (!parsed || typeof parsed !== 'object') { return; }
+        data = null;
+        ensure();
+        if (typeof onExternalChange === 'function') { onExternalChange(); }
+    });
+
+    function destroy() {
+        fs.unwatchFile(filePath);
     }
 
     function ensure() {
@@ -808,6 +830,7 @@ module.exports = function createAdmin(filePath) {
         try {
             const raw = fs.readFileSync(filePath, 'utf8');
             data = JSON.parse(raw);
+            diskBaseline = raw;
         } catch (err) {
             data = seedData();
             persist();
@@ -1164,6 +1187,7 @@ module.exports = function createAdmin(filePath) {
             persist();
         },
         accountCount: function () { return ensure().accounts.length; },
-        limits: function () { return ensure().limits; }
+        limits: function () { return ensure().limits; },
+        destroy: destroy
     };
 };

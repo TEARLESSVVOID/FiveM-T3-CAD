@@ -7,6 +7,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 
 // 在 FiveM 里运行时用资源路径定位，本地 node 直接运行时用脚本所在目录
 const BASE_DIR = (typeof GetResourcePath === 'function' && typeof GetCurrentResourceName === 'function')
@@ -212,7 +213,13 @@ function pick(obj, keys) {
 
 const sse = require(path.join(BASE_DIR, 'server', 'sse.js'));
 const store = require(path.join(BASE_DIR, 'server', 'state.js'));
-const admin = require(path.join(BASE_DIR, 'server', 'admin.js'))(path.join(BASE_DIR, '..', 'config', 'admin.json'));
+const admin = require(path.join(BASE_DIR, 'server', 'admin.js'))(
+    path.join(BASE_DIR, '..', 'config', 'admin.json'),
+    // admin.json 被外部直接编辑并热重载后，通知所有管理页面同步刷新
+    function () {
+        if (typeof ctx !== 'undefined' && ctx && ctx.broadcastAdminChange) { ctx.broadcastAdminChange(); }
+    }
+);
 
 // 管理员会话：内存保存，12 小时过期，通过 HttpOnly Cookie 携带
 const sessions = new Map();
@@ -285,6 +292,25 @@ function resolveFile(pathname) {
     return null;
 }
 
+// 文本类资源 gzip：压缩结果按 mtime 缓存，避免每个请求重复压缩
+const GZIP_TYPES = { '.html': true, '.css': true, '.js': true, '.svg': true, '.json': true };
+const GZIP_MIN_SIZE = 1024;
+const gzipCache = new Map(); // filePath -> { etag, gz }
+const GZIP_CACHE_MAX = 300;
+
+function getGzipped(filePath, etag, buf) {
+    let entry = gzipCache.get(filePath);
+    if (!entry || entry.etag !== etag) {
+        entry = { etag: etag, gz: zlib.gzipSync(buf, { level: 6 }) };
+        if (gzipCache.size >= GZIP_CACHE_MAX) {
+            // 简单淘汰：删掉最早的键
+            gzipCache.delete(gzipCache.keys().next().value);
+        }
+        gzipCache.set(filePath, entry);
+    }
+    return entry.gz;
+}
+
 function serveStatic(pathname, req, res) {
     const filePath = resolveFile(pathname);
     if (!filePath) {
@@ -302,10 +328,12 @@ function serveStatic(pathname, req, res) {
         // 避免每次刷新都重新下载字体图片导致 UI 闪动
         const etag = '"' + stat.size + '-' + stat.mtimeMs + '"';
         const headers = {
-            'Cache-Control': 'no-cache',
             'ETag': etag,
-            'Last-Modified': stat.mtime.toUTCString()
+            'Last-Modified': stat.mtime.toUTCString(),
+            'Vary': 'Accept-Encoding'
         };
+        // 媒体文件内容稳定，浏览器长缓存省掉协商请求；代码类保持 no-cache 保证改完即生效
+        headers['Cache-Control'] = pathname.indexOf('/media/') === 0 ? 'public, max-age=86400' : 'no-cache';
         if (req.headers['if-none-match'] === etag) {
             res.writeHead(304, headers);
             res.end();
@@ -317,12 +345,24 @@ function serveStatic(pathname, req, res) {
                 res.end('Not Found');
                 return;
             }
-            headers['Content-Type'] = MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream';
+            const ext = path.extname(filePath).toLowerCase();
+            headers['Content-Type'] = MIME[ext] || 'application/octet-stream';
+            // 文本资源且客户端支持时 gzip 传输：CSS/JS 体积缩减约 70%
+            if (GZIP_TYPES[ext] && buf.length >= GZIP_MIN_SIZE && /gzip/.test(String(req.headers['accept-encoding'] || ''))) {
+                headers['Content-Encoding'] = 'gzip';
+                res.writeHead(200, headers);
+                res.end(getGzipped(filePath, etag, buf));
+                return;
+            }
             res.writeHead(200, headers);
             res.end(buf);
         });
     });
 }
+
+// 公开配置缓存：config 任一字段被改写后置空，下次读取重算
+let pubConfigCache = null;
+function invalidatePublicConfig() { pubConfigCache = null; }
 
 const ctx = {
     config,
@@ -330,16 +370,20 @@ const ctx = {
     sse,
     admin,
     // 公开配置：社区信息 + 主题 + 部门 + 底栏/循环指示可编辑项
+    // 结果缓存：normalize 是纯函数，config 不变时重复计算纯属浪费（SSE 每次连接/广播都会调）
     publicConfig() {
-        return {
-            community: normalizeCommunity(config.community),
-            discordUrl: config.discordUrl || '#',
-            connectUrl: config.connectUrl || '',
-            theme: normalizeTheme(config.theme),
-            departments: normalizeDepartments(config.departments),
-            portal: Object.assign({}, PORTAL_DEFAULTS, config.portal || {}),
-            geo: normalizeGeo(config.geo)
-        };
+        if (!pubConfigCache) {
+            pubConfigCache = {
+                community: normalizeCommunity(config.community),
+                discordUrl: config.discordUrl || '#',
+                connectUrl: config.connectUrl || '',
+                theme: normalizeTheme(config.theme),
+                departments: normalizeDepartments(config.departments),
+                portal: Object.assign({}, PORTAL_DEFAULTS, config.portal || {}),
+                geo: normalizeGeo(config.geo)
+            };
+        }
+        return pubConfigCache;
     },
     // 管理员后台读取的完整可编辑配置（省略同步密钥）
     editableConfig() {
@@ -388,6 +432,7 @@ const ctx = {
         Object.assign(config, fresh);
         lastRawConfig = JSON.stringify(config, null, 4) + '\n';
         fs.writeFileSync(configPath, lastRawConfig);
+        invalidatePublicConfig();
         return ctx.publicConfig();
     },
     // 合并管理员提交的局部修改：只接受白名单字段，写回 website.json 立即生效
@@ -433,6 +478,7 @@ const ctx = {
         }
         lastRawConfig = JSON.stringify(config, null, 4) + '\n';
         fs.writeFileSync(configPath, lastRawConfig);
+        invalidatePublicConfig();
         return ctx.publicConfig();
     },
     // 重新生成 FiveM 资源推送状态用的同步密钥，写回 website.json 后资源下次推送自动读取新值
@@ -441,6 +487,7 @@ const ctx = {
         config.syncToken = token;
         lastRawConfig = JSON.stringify(config, null, 4) + '\n';
         fs.writeFileSync(configPath, lastRawConfig);
+        invalidatePublicConfig();
         return token;
     },
     // Web API 密钥：首次读取时生成并写入 website.json
@@ -449,6 +496,7 @@ const ctx = {
             config.apiKey = 't3k_' + crypto.randomBytes(18).toString('hex');
             lastRawConfig = JSON.stringify(config, null, 4) + '\n';
             fs.writeFileSync(configPath, lastRawConfig);
+            invalidatePublicConfig();
         }
         return config.apiKey;
     },
@@ -456,11 +504,26 @@ const ctx = {
         config.apiKey = 't3k_' + crypto.randomBytes(18).toString('hex');
         lastRawConfig = JSON.stringify(config, null, 4) + '\n';
         fs.writeFileSync(configPath, lastRawConfig);
+        invalidatePublicConfig();
         return config.apiKey;
     },
     sendJson(res, code, obj) {
-        res.writeHead(code, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(obj));
+        const body = JSON.stringify(obj);
+        const headers = { 'Content-Type': 'application/json' };
+        // 大响应 gzip：管理页全量数据可达几十 KB，压缩后传输体积降约 80%
+        if (res._gzip && body.length > 1024) {
+            headers['Content-Encoding'] = 'gzip';
+            res.writeHead(code, headers);
+            res.end(zlib.gzipSync(Buffer.from(body), { level: 6 }));
+            return;
+        }
+        res.writeHead(code, headers);
+        res.end(body);
+    },
+    // 管理后台数据（机构、状态码、刑法、账户等）变更信号：只发轻量通知，
+    // 各管理页面收到后自行按权限拉取最新数据，实现多标签页实时同步
+    broadcastAdminChange() {
+        sse.broadcastEvent('admin-data', { ok: true });
     },
     readBody(req) {
         return new Promise(function (resolve, reject) {
@@ -480,6 +543,8 @@ const ctx = {
 const server = http.createServer(function (req, res) {
     const url = new URL(req.url, 'http://localhost');
     const pathname = decodeURIComponent(url.pathname);
+    // 每请求记录客户端是否支持 gzip，JSON 出口据此决定压缩
+    res._gzip = /gzip/.test(String(req.headers['accept-encoding'] || ''));
 
     if (pathname === '/api/events') {
         return sse.handle(req, res, store.get, ctx.publicConfig);
@@ -515,17 +580,19 @@ function syncConfigFromDisk() {
         if (key === 'host' || key === 'port') { return; /* 监听地址与端口修改需重启 */ }
         config[key] = next[key];
     });
+    invalidatePublicConfig();
     sse.broadcastConfig(ctx.publicConfig());
     console.log('[T3-Core] 配置已热更新');
 }
 
-fs.watchFile(configPath, { interval: 800 }, syncConfigFromDisk);
+fs.watchFile(configPath, { interval: 300 }, syncConfigFromDisk);
 
 // 在 FiveM 中停止资源时关闭网站
 if (typeof on === 'function' && typeof GetCurrentResourceName === 'function') {
     on('onResourceStop', function (resourceName) {
         if (resourceName !== GetCurrentResourceName()) { return; }
         fs.unwatchFile(configPath, syncConfigFromDisk);
+        admin.destroy();
         sse.closeAll();
         server.close();
         console.log('[T3-Core] 网站已停止');

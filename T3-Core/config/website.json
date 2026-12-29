@@ -5,13 +5,13 @@
     "community": {
         "id": "t3-community",
         "name": "San Diego",
-        "subname": "Roleplay County",
+        "subname": "",
         "logo": "/media/images/server-logo.webp",
         "website": "",
         "showWebsite": false,
         "discord": "",
         "showDiscord": false,
-        "voiceKeyword": "cadtest"
+        "voiceKeyword": "sonoran"
     },
     "discordUrl": "#",
     "theme": {
@@ -90,15 +90,6 @@
             "visible": true,
             "link": "/admin",
             "agencyId": ""
-        },
-        {
-            "id": "d_v576cc",
-            "label": "New department",
-            "role": "",
-            "color": "#5f7ea8",
-            "visible": true,
-            "link": "",
-            "agencyId": "ag_b0ceub"
         }
     ],
     "portal": {
@@ -114,19 +105,18 @@
         "backgroundShade": 0.45,
         "customDomain": ""
     },
-    "apiKey": "t3k_40482bcd96d6e25985e386b79e8b5d030342",
     "geo": {
-        "timezone": "America/New_York",
-        "callIdFormat": "{YEAR2}-{ID}",
+        "timezone": "UTC",
+        "callIdFormat": "{YEAR2}{MONTH}{DAY}{ID}",
         "emergencyNumber": "911",
         "tenCodeName": "10-Code",
         "boloName": "BOLO",
-        "menuStyle": "classic",
+        "menuStyle": "gta",
         "menuLabels": {
             "civilian": "Civilian",
             "dmv": "DMV",
             "law": "Law",
-            "police": "Troopers",
+            "police": "Police",
             "fire": "Fire",
             "ems": "EMS",
             "dispatch": "Dispatch",

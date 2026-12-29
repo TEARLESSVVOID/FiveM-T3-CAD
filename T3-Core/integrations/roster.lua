@@ -79,10 +79,10 @@ AddEventHandler('playerDropped', function()
     push()
 end)
 
--- 心跳：即使没有变化也保持数据新鲜，停服后 20 秒网站自动转为 Waiting
+-- 心跳：即使没有变化也保持数据新鲜（5 秒粒度），停服后 20 秒网站自动转为 Waiting
 CreateThread(function()
     while true do
-        Wait(10000)
+        Wait(5000)
         push()
     end
 end)

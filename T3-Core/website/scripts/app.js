@@ -3,6 +3,7 @@ import { fetchConfig, fetchState, connectEvents } from './api.js';
 import { applyCommunity, applyState, startSyncWatchdog } from './ui.js';
 import { initLoop } from './looping.js';
 import { setDepartments, getVisibleDepartments } from './departments.js';
+import { initConsent } from './cookies.js';
 
 let loop = null;
 let deptKey = '';
@@ -25,6 +26,7 @@ function applyConfig(cfg) {
 }
 
 startSyncWatchdog();
+initConsent();
 
 fetchConfig().then(applyConfig).catch(function () {});
 

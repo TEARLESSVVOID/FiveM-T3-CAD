@@ -3,12 +3,15 @@ import { fetchConfig, fetchState, connectEvents } from './api.js';
 import { applyTheme } from './ui.js';
 import { setDepartments, getDepartments, departmentHref } from './departments.js';
 import { portraitSrc } from './portraits.js';
+import { initConsent } from './cookies.js';
 
 const state = {
     config: null,
     dept: null,
     live: null
 };
+
+initConsent();
 
 function $(id) { return document.getElementById(id); }
 

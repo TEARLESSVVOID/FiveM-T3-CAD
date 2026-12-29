@@ -4,6 +4,7 @@ import { SECTIONS, findSection, findPanel, findRow } from './schema.js';
 import { renderAdminPanel } from './panels.js';
 import { iconSvg } from './icons.js';
 import { el, confirmDialog } from './controls.js';
+import { initConsent, getPreference, setPreference } from '../cookies.js';
 
 function $(id) { return document.getElementById(id); }
 
@@ -14,7 +15,11 @@ const state = {
     panel: null,
     panelDirty: false,
     ignoreConfigUntil: 0,
-    es: null
+    ignoreAdminUntil: 0,
+    pendingSync: false,
+    syncTimer: null,
+    es: null,
+    esBroken: false
 };
 
 function toast(message, type) {
@@ -41,12 +46,70 @@ function handleSessionLost() {
     closeEvents();
     state.account = null;
     state.data = null;
+    state.pendingSync = false;
+    if (state.syncTimer) { clearTimeout(state.syncTimer); state.syncTimer = null; }
+    hideSyncBanner();
     showLogin('Your session expired. Sign in again.');
 }
 
 async function loadData() {
     const res = await api('data');
     state.data = { config: res.config, admin: res.admin };
+}
+
+// ---- 实时同步核心：合并变更信号、脏面板挂起、断线补拉 ----
+function showSyncBanner() {
+    if ($('syncBanner')) { return; }
+    const b = el('div', 'sync-banner', 'Newer data available — it will apply after you save or leave this panel');
+    b.id = 'syncBanner';
+    document.body.appendChild(b);
+}
+
+function hideSyncBanner() {
+    const b = $('syncBanner');
+    if (b) { b.remove(); }
+}
+
+// 拉取最新数据并重建当前视图；面板有未保存修改时不覆盖，只挂起提示
+async function catchUp() {
+    state.pendingSync = false;
+    hideSyncBanner();
+    try {
+        await loadData();
+    } catch (err) { return; /* 下次事件或导航时重试 */ }
+    updateBranding();
+    renderSidebar();
+    renderMain();
+}
+
+// 事件合并：短时间内连续多个变更信号只触发一次拉取
+function scheduleSync() {
+    if (state.syncTimer || !state.account) { return; }
+    state.syncTimer = setTimeout(function () {
+        state.syncTimer = null;
+        if (!state.account) { return; }
+        // 自己刚保存产生的 900ms 静默窗口内先等待，窗口过后再拉取
+        const remaining = Math.max(state.ignoreConfigUntil, state.ignoreAdminUntil) - Date.now();
+        if (remaining > 0) {
+            state.syncTimer = setTimeout(function () {
+                state.syncTimer = null;
+                pullData();
+            }, Math.min(remaining, 1000));
+            return;
+        }
+        pullData();
+    }, 250);
+}
+
+function pullData() {
+    if (!state.account) { return; }
+    if (state.panel && state.panelDirty) {
+        // 正在编辑：不覆盖输入，挂起并在保存或离开后自动补拉
+        state.pendingSync = true;
+        showSyncBanner();
+        return;
+    }
+    catchUp();
 }
 
 function updateBranding() {
@@ -176,6 +239,8 @@ function navigate(sectionId, panelId, replace) {
     const panel = panelId && findRow(section.id, panelId) ? panelId : null;
     state.section = section.id;
     state.panel = panel;
+    // 记住浏览位置：下次直接回到上次停留的面板（仅用户同意偏好 Cookie 后写入）
+    setPreference('t3_last_view', section.id + (panel ? '|' + panel : ''), 90);
     syncUrl(replace);
     renderSidebar();
     renderMain();
@@ -197,6 +262,8 @@ async function go(sectionId, panelId) {
     if (section.id === state.section && panel === state.panel) { closeSidebar(); return; }
     if (!(await confirmLeave())) { return; }
     state.panelDirty = false;
+    // 编辑期间挂起的远端更新在离开面板时补拉，保证下一个面板渲染的就是最新数据
+    if (state.pendingSync) { await catchUp(); }
     navigate(section.id, panel);
 }
 
@@ -263,9 +330,18 @@ function buildCtx() {
         applyConfig(cfg) {
             state.data.config = cfg;
             state.ignoreConfigUntil = Date.now() + 900;
+            // 本页刚保存：配置已是服务端权威值，清掉挂起状态
+            state.pendingSync = false;
+            hideSyncBanner();
             updateBranding();
         },
-        applyCollection(name, value) { state.data.admin[name] = value; },
+        applyCollection(name, value) {
+            state.data.admin[name] = value;
+            // 本页刚保存过的集合广播回来时不重复刷新
+            state.ignoreAdminUntil = Date.now() + 900;
+            state.pendingSync = false;
+            hideSyncBanner();
+        },
         async reload() { await loadData(); renderMain(); },
         async refreshSession() {
             try {
@@ -273,7 +349,11 @@ function buildCtx() {
                 if (s.authenticated) { state.account = s.account; renderAccount(); }
             } catch (err) { /* 忽略 */ }
         },
-        onDirtyChange(isDirty) { state.panelDirty = isDirty; },
+        onDirtyChange(isDirty) {
+            state.panelDirty = isDirty;
+            // 面板保存完成（dirty → false）后，补拉编辑期间挂起的远端更新
+            if (!isDirty && state.pendingSync) { scheduleSync(); }
+        },
         async onCommunityDeleted() {
             closeEvents();
             state.account = null;
@@ -350,6 +430,19 @@ function enterApp() {
     $('loginView').hidden = true;
     $('appView').hidden = false;
     readRoute();
+    // 地址栏无路由参数时回退到上次浏览位置（偏好 Cookie，需已征得同意）
+    if (!location.search && state.section === 'access' && !state.panel) {
+        const last = getPreference('t3_last_view');
+        if (last) {
+            const idx = last.indexOf('|');
+            const sid = idx >= 0 ? last.slice(0, idx) : last;
+            const pid = idx >= 0 ? last.slice(idx + 1) : null;
+            const section = findSection(sid);
+            const panel = pid && findRow(section.id, pid) ? pid : null;
+            state.section = section.id;
+            state.panel = panel;
+        }
+    }
     syncUrl(true);
     updateBranding();
     renderAccount();
@@ -358,7 +451,7 @@ function enterApp() {
     renderMain();
 }
 
-// ---- SSE：配置被其他标签页或外部修改时同步刷新 ----
+// ---- SSE：配置或后台数据被其他标签页/外部修改时实时同步，无需刷新页面 ----
 function closeEvents() {
     if (state.es) {
         state.es.close();
@@ -368,18 +461,25 @@ function closeEvents() {
 
 function startEvents() {
     closeEvents();
+    state.esBroken = false;
     state.es = new EventSource('/api/events');
-    state.es.addEventListener('config', async function () {
+    // 统一入口：config（门户配置）与 admin-data（后台集合）变更都合并进同一条拉取管道
+    state.es.addEventListener('config', function () {
         if (!state.account) { return; }
-        if (Date.now() < state.ignoreConfigUntil) { return; }
-        if (state.panel && state.panelDirty) { return; }
-        try {
-            await loadData();
-            updateBranding();
-            renderSidebar();
-            renderMain();
-        } catch (err) { /* 忽略 */ }
+        scheduleSync();
     });
+    state.es.addEventListener('admin-data', function () {
+        if (!state.account) { return; }
+        scheduleSync();
+    });
+    // 断线重连后补拉期间漏掉的更新
+    state.es.onerror = function () { state.esBroken = true; };
+    state.es.onopen = function () {
+        if (state.esBroken && state.account) {
+            state.esBroken = false;
+            scheduleSync();
+        }
+    };
 }
 
 // ---- 侧栏（移动端）与账户菜单 ----
@@ -422,6 +522,9 @@ function wireStatic() {
         state.data = null;
         state.panelDirty = false;
         state.panel = null;
+        state.pendingSync = false;
+        if (state.syncTimer) { clearTimeout(state.syncTimer); state.syncTimer = null; }
+        hideSyncBanner();
         $('accountDrop').hidden = true;
         history.replaceState({}, '', '/admin');
         await initLoginBranding();
@@ -458,6 +561,7 @@ function wireStatic() {
 
 async function boot() {
     wireStatic();
+    initConsent();
     try {
         const session = await api('session');
         if (session.authenticated) {
