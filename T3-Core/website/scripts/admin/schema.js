@@ -9,10 +9,10 @@ export const SECTIONS = [
                 label: 'Members and permissions',
                 rows: [
                     { id: 'accounts', title: 'Accounts', desc: 'Create accounts and manage their access.', icon: 'user' },
-                    { id: 'identifiers', title: 'Unit identifiers', desc: 'Custom identifiers assigned to members.', icon: 'idcard' },
-                    { id: 'keys', title: 'Permission keys', desc: 'API keys for external integrations.', icon: 'key' },
-                    { id: 'departments', title: 'Departments', desc: 'Departments shown on the community portal.', icon: 'layers' },
-                    { id: 'unitgroups', title: 'Persistent unit groups', desc: 'Saved groups that stay together in the field.', icon: 'users' }
+                    { id: 'identifiers', title: 'Unit identifiers', desc: 'Callsigns and assignments for community members.', icon: 'idcard' },
+                    { id: 'keys', title: 'Permission keys', desc: 'API keys and page permissions for integrations.', icon: 'key' },
+                    { id: 'departments', title: 'Departments', desc: 'Agencies, departments and who can access them.', icon: 'layers' },
+                    { id: 'unitgroups', title: 'Persistent unit groups', desc: 'Groups that always show in dispatch even when empty.', icon: 'users' }
                 ]
             },
             {
@@ -31,25 +31,25 @@ export const SECTIONS = [
             {
                 label: 'Community appearance',
                 rows: [
-                    { id: 'community', title: 'Community information', desc: 'Community name and server logo.', icon: 'building' },
-                    { id: 'style', title: 'Style', desc: 'Accent color, typography and interface tone.', icon: 'palette' },
-                    { id: 'login', title: 'Custom login screen', desc: 'Background, tint and portal copy.', icon: 'log-in' }
+                    { id: 'community', title: 'Community information', desc: 'Community identity, links and voice keyword.', icon: 'building' },
+                    { id: 'style', title: 'Style', desc: 'Accent color, typography, regional and terminology settings.', icon: 'palette' },
+                    { id: 'login', title: 'Custom login screen', desc: 'Custom domain, background, tint and portal copy.', icon: 'log-in' }
                 ]
             },
             {
                 label: 'Dispatch settings',
                 rows: [
-                    { id: 'calllayout', title: 'Dispatch call layout', desc: 'Call types and their priorities.', icon: 'layout' },
+                    { id: 'calllayout', title: 'Dispatch call layout', desc: 'Build the call form with sections, areas and fields.', icon: 'layout' },
                     { id: 'unitstatus', title: 'Unit status codes', desc: 'Statuses units can set on the radio.', icon: 'shield' },
-                    { id: 'notifications', title: 'Notification sounds', desc: 'Sound alerts for dispatch events.', icon: 'bell' },
+                    { id: 'notifications', title: 'Notification sounds', desc: 'Custom sounds or default tones for dispatch events.', icon: 'bell' },
                     { id: 'soundboard', title: 'Soundboard', desc: 'Tones dispatch can play on demand.', icon: 'volume' },
-                    { id: 'quickintel', title: 'Quick intelligence', desc: 'Ready-made dispatch text snippets.', icon: 'sparkles' }
+                    { id: 'quickintel', title: 'RapidIQ', desc: 'Questions, paths, codes and flows for rapid call intake.', icon: 'sparkles' }
                 ]
             },
             {
                 label: 'Workflows',
                 rows: [
-                    { id: 'automations', title: 'Automations', desc: 'Actions run when CAD events happen.', icon: 'zap' },
+                    { id: 'automations', title: 'Automations', desc: 'Automatically update record fields when a record is created or saved.', icon: 'zap' },
                     { id: 'quicklinks', title: 'Quick links', desc: 'Shortcuts shared with every member.', icon: 'link' }
                 ]
             }
@@ -86,20 +86,22 @@ export const SECTIONS = [
                 label: 'In-game integrations',
                 rows: [
                     { id: 'fivem', title: 'Manage FiveM integration', desc: 'Connect the FiveM resource and push live unit state.', icon: 'cpu' },
-                    { id: 'datasync', title: 'Database sync', desc: 'Storage overview and settings backup snapshot.', icon: 'layers' }
+                    { id: 'datasync', title: 'Database sync', desc: 'Look up FiveM characters, licenses and vehicles in CAD.', icon: 'layers' }
                 ]
             },
             {
                 label: 'Connections',
                 rows: [
-                    { id: 'discord', title: 'Discord integration', desc: 'Webhook alerts, invite link and role sync notes.', icon: 'message' },
-                    { id: 'webapi', title: 'Web API', desc: 'Manage tool keys connected to the CAD.', icon: 'key' }
+                    { id: 'discord', title: 'Discord integration', desc: 'Invite the bot, push messages and sync roles.', icon: 'message' },
+                    { id: 'webapi', title: 'Web API', desc: 'Community ID, URL, API key and tool keys.', icon: 'key' }
                 ]
             },
             {
                 label: 'Integration settings',
                 rows: [
-                    { id: 'servers', title: 'Servers', desc: 'Game servers that can push units to the portal.', icon: 'layers' }
+                    { id: 'servers', title: 'Servers', desc: 'Game servers that can push units to the portal.', icon: 'layers' },
+                    { id: 'discordrich', title: 'Discord Rich Presence', desc: 'Discord application profile and buttons.', icon: 'message' },
+                    { id: 'inferno', title: 'Inferno pager', desc: 'Pager node tree for emergency dispatch routing.', icon: 'bell' }
                 ]
             }
         ]

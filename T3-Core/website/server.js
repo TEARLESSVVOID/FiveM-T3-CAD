@@ -29,7 +29,21 @@ const PORTAL_DEFAULTS = {
     showRoster: true,
     background: '/media/images/portal-bg.webp',
     backgroundTint: '#101114',
-    backgroundShade: 0.45
+    backgroundShade: 0.45,
+    customDomain: ''
+};
+
+// 社区信息默认值：与 Sonoran 后台社区信息页字段保持一致
+const COMMUNITY_DEFAULTS = {
+    id: 't3-community',
+    name: 'San Diego',
+    subname: '',
+    logo: '/media/images/server-logo.webp',
+    website: '',
+    showWebsite: false,
+    discord: '',
+    showDiscord: false,
+    voiceKeyword: 'sonoran'
 };
 
 // 门户默认部门：管理员可在 Admin 页面增删改，游戏侧 /dept 同步校验
@@ -58,6 +72,17 @@ const GEO_DEFAULTS = {
     emergencyNumber: '911',
     tenCodeName: '10-Code',
     boloName: 'BOLO',
+    menuStyle: 'gta',
+    menuLabels: {
+        civilian: 'Civilian',
+        dmv: 'DMV',
+        law: 'Law',
+        police: 'Police',
+        fire: 'Fire',
+        ems: 'EMS',
+        dispatch: 'Dispatch',
+        admin: 'Admin'
+    },
     terms: {
         penalName: 'Penal Codes',
         chargeName: 'Charges',
@@ -69,6 +94,7 @@ const GEO_DEFAULTS = {
 };
 
 const TIMEZONES = ['UTC', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Europe/London', 'Europe/Berlin', 'Asia/Shanghai', 'Australia/Sydney'];
+const MENU_LABEL_KEYS = Object.keys(GEO_DEFAULTS.menuLabels);
 
 function normalizeGeo(geo) {
     const g = geo && typeof geo === 'object' ? geo : {};
@@ -78,12 +104,19 @@ function normalizeGeo(geo) {
     }
     const t = g.terms && typeof g.terms === 'object' ? g.terms : {};
     const def = GEO_DEFAULTS.terms;
+    const ml = g.menuLabels && typeof g.menuLabels === 'object' ? g.menuLabels : {};
+    const menuLabels = {};
+    MENU_LABEL_KEYS.forEach(function (key) {
+        menuLabels[key] = short(ml[key], GEO_DEFAULTS.menuLabels[key], 30);
+    });
     return {
         timezone: TIMEZONES.indexOf(g.timezone) >= 0 ? g.timezone : GEO_DEFAULTS.timezone,
         callIdFormat: short(g.callIdFormat, GEO_DEFAULTS.callIdFormat, 60),
         emergencyNumber: short(g.emergencyNumber, GEO_DEFAULTS.emergencyNumber, 10),
         tenCodeName: short(g.tenCodeName, GEO_DEFAULTS.tenCodeName, 40),
         boloName: short(g.boloName, GEO_DEFAULTS.boloName, 40),
+        menuStyle: g.menuStyle === 'classic' ? 'classic' : 'gta',
+        menuLabels: menuLabels,
         terms: {
             penalName: short(t.penalName, def.penalName, 40),
             chargeName: short(t.chargeName, def.chargeName, 40),
@@ -93,6 +126,37 @@ function normalizeGeo(geo) {
             currency: short(t.currency, def.currency, 8)
         }
     };
+}
+
+// 社区信息规范化：合并默认值并校验字段长度，供公开配置与保存共用
+function normalizeCommunity(c) {
+    const src = c && typeof c === 'object' ? c : {};
+    function short(value, fallback, max) {
+        const s = String(value === undefined || value === null ? '' : value).trim().slice(0, max || 40);
+        return s === '' && fallback !== undefined ? fallback : s;
+    }
+    function link(value) {
+        const s = String(value === undefined || value === null ? '' : value).trim().slice(0, 300);
+        return /^https?:\/\//i.test(s) ? s : '';
+    }
+    return {
+        id: short(src.id, COMMUNITY_DEFAULTS.id, 40).toLowerCase().replace(/[^a-z0-9-]/g, '') || COMMUNITY_DEFAULTS.id,
+        name: short(src.name, COMMUNITY_DEFAULTS.name, 40),
+        subname: String(src.subname === undefined || src.subname === null ? '' : src.subname).trim().slice(0, 60),
+        logo: String(src.logo === undefined || src.logo === null ? '' : src.logo).trim().slice(0, 300),
+        website: link(src.website),
+        showWebsite: !!src.showWebsite,
+        discord: link(src.discord),
+        showDiscord: !!src.showDiscord,
+        voiceKeyword: short(src.voiceKeyword, COMMUNITY_DEFAULTS.voiceKeyword, 30)
+    };
+}
+
+// 自定义域名：去掉协议与路径，仅接受主机名格式
+function normalizeDomain(value) {
+    let s = String(value || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    if (!s) { return ''; }
+    return /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(s) && s.length <= 120 ? s : '';
 }
 
 function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
@@ -123,7 +187,8 @@ function normalizeDepartments(list) {
             role: String(item.role || '').trim().slice(0, 60),
             color: color,
             visible: item.visible !== false,
-            link: normalizeLink(item.link)
+            link: normalizeLink(item.link),
+            agencyId: String(item.agencyId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 20)
         });
     });
     return out.length ? out : clone(DEPARTMENT_DEFAULTS);
@@ -267,7 +332,7 @@ const ctx = {
     // 公开配置：社区信息 + 主题 + 部门 + 底栏/循环指示可编辑项
     publicConfig() {
         return {
-            community: config.community || {},
+            community: normalizeCommunity(config.community),
             discordUrl: config.discordUrl || '#',
             connectUrl: config.connectUrl || '',
             theme: normalizeTheme(config.theme),
@@ -310,7 +375,8 @@ const ctx = {
             host: config.host,
             port: config.port,
             syncToken: config.syncToken,
-            community: { name: 'San Diego', logo: '/media/images/server-logo.webp', id: 't3-community' },
+            apiKey: 't3k_' + crypto.randomBytes(18).toString('hex'),
+            community: clone(COMMUNITY_DEFAULTS),
             discordUrl: '#',
             connectUrl: '',
             theme: clone(THEME_DEFAULTS),
@@ -327,11 +393,8 @@ const ctx = {
     // 合并管理员提交的局部修改：只接受白名单字段，写回 website.json 立即生效
     saveConfig(patch) {
         if (patch.community && typeof patch.community === 'object') {
-            const c = Object.assign({}, config.community, pick(patch.community, ['name', 'logo', 'id']));
-            c.name = String(c.name || '').trim().slice(0, 40);
-            c.logo = String(c.logo || '').trim().slice(0, 300);
-            c.id = String(c.id || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
-            config.community = c;
+            const merged = Object.assign({}, normalizeCommunity(config.community), pick(patch.community, ['id', 'name', 'subname', 'logo', 'website', 'showWebsite', 'discord', 'showDiscord', 'voiceKeyword']));
+            config.community = normalizeCommunity(merged);
         }
         if (typeof patch.discordUrl === 'string') {
             config.discordUrl = patch.discordUrl.trim().slice(0, 300);
@@ -355,13 +418,17 @@ const ctx = {
                     next[key] = def;
                 } else if (key === 'backgroundTint') {
                     next[key] = /^#[0-9a-fA-F]{6}$/.test(next[key].trim()) ? next[key].trim() : def;
+                } else if (key === 'customDomain') {
+                    next[key] = normalizeDomain(next[key]);
                 }
             });
             config.portal = next;
         }
         if (patch.geo && typeof patch.geo === 'object') {
-            config.geo = normalizeGeo(Object.assign({}, normalizeGeo(config.geo), patch.geo, {
-                terms: Object.assign({}, normalizeGeo(config.geo).terms, patch.geo.terms || {})
+            const cur = normalizeGeo(config.geo);
+            config.geo = normalizeGeo(Object.assign({}, cur, patch.geo, {
+                terms: Object.assign({}, cur.terms, patch.geo.terms || {}),
+                menuLabels: Object.assign({}, cur.menuLabels, patch.geo.menuLabels || {})
             }));
         }
         lastRawConfig = JSON.stringify(config, null, 4) + '\n';
@@ -376,6 +443,21 @@ const ctx = {
         fs.writeFileSync(configPath, lastRawConfig);
         return token;
     },
+    // Web API 密钥：首次读取时生成并写入 website.json
+    ensureApiKey() {
+        if (!/^t3k_[a-f0-9]{16,}$/i.test(String(config.apiKey || ''))) {
+            config.apiKey = 't3k_' + crypto.randomBytes(18).toString('hex');
+            lastRawConfig = JSON.stringify(config, null, 4) + '\n';
+            fs.writeFileSync(configPath, lastRawConfig);
+        }
+        return config.apiKey;
+    },
+    regenerateApiKey() {
+        config.apiKey = 't3k_' + crypto.randomBytes(18).toString('hex');
+        lastRawConfig = JSON.stringify(config, null, 4) + '\n';
+        fs.writeFileSync(configPath, lastRawConfig);
+        return config.apiKey;
+    },
     sendJson(res, code, obj) {
         res.writeHead(code, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(obj));
@@ -386,7 +468,7 @@ const ctx = {
             const chunks = [];
             req.on('data', function (c) {
                 size += c.length;
-                if (size > 1048576) { req.destroy(); reject(new Error('payload too large')); return; }
+                if (size > 8388608) { req.destroy(); reject(new Error('payload too large')); return; }
                 chunks.push(c);
             });
             req.on('end', function () { resolve(Buffer.concat(chunks).toString('utf8')); });

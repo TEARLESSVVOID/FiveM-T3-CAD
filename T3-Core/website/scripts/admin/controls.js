@@ -99,8 +99,9 @@ export function rangeField(name, value, opts) {
     range.max = o.max !== undefined ? o.max : 1;
     range.step = o.step !== undefined ? o.step : 0.05;
     range.value = value;
-    const out = el('span', 'range-value mono', String(value));
-    range.addEventListener('input', function () { out.textContent = Number(range.value).toFixed(2); });
+    const decimals = Number(range.step) >= 1 ? 0 : 2;
+    const out = el('span', 'range-value mono', Number(range.value).toFixed(decimals));
+    range.addEventListener('input', function () { out.textContent = Number(range.value).toFixed(decimals); });
     wrap.appendChild(range);
     wrap.appendChild(out);
     return wrap;
@@ -174,6 +175,36 @@ export function listEditor(spec) {
             row.appendChild(fieldsBox);
             const actions = el('div', 'item-actions');
             if (spec.rowExtra) { spec.rowExtra(actions, item, row); }
+            if (spec.reorder) {
+                const up = el('button', 'icon-btn item-move');
+                up.type = 'button';
+                up.title = 'Move up';
+                up.innerHTML = iconSvg('arrow-up', 15);
+                up.addEventListener('click', function () {
+                    syncFromDom();
+                    if (index <= 0) { return; }
+                    const prev = list[index - 1];
+                    list[index - 1] = list[index];
+                    list[index] = prev;
+                    render();
+                    wrap.dispatchEvent(new Event('input', { bubbles: true }));
+                });
+                actions.appendChild(up);
+                const down = el('button', 'icon-btn item-move');
+                down.type = 'button';
+                down.title = 'Move down';
+                down.innerHTML = iconSvg('arrow-down', 15);
+                down.addEventListener('click', function () {
+                    syncFromDom();
+                    if (index >= list.length - 1) { return; }
+                    const next = list[index + 1];
+                    list[index + 1] = list[index];
+                    list[index] = next;
+                    render();
+                    wrap.dispatchEvent(new Event('input', { bubbles: true }));
+                });
+                actions.appendChild(down);
+            }
             const rm = el('button', 'icon-btn item-remove');
             rm.type = 'button';
             rm.title = 'Remove';
@@ -214,7 +245,11 @@ export function listEditor(spec) {
         });
         wrap.appendChild(add);
     }
-    return { el: wrap, read: readAll };
+    return {
+        el: wrap,
+        read: readAll,
+        set: function (items) { list = (items || []).map(function (x) { return Object.assign({}, x); }); render(); }
+    };
 }
 
 // WebAudio 合成提示音：无需音频文件，后台音效面板与音板共用

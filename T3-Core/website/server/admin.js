@@ -28,6 +28,21 @@ const TRIGGERS = ['call_created', 'unit_status_changed', 'player_joined', 'recor
 const ACTIONS = ['notify_dispatch', 'play_sound', 'log_event', 'webhook'];
 const FIELD_TYPES = ['text', 'textarea', 'number', 'date', 'checkbox'];
 const WIPE_TARGETS = ['recordTemplates', 'penalCodes', 'tenCodes', 'addresses', 'logs'];
+// 记录料库类型：清空记录与索引统计按这些键遍历
+const RECORD_KEYS = ['civilians', 'dispatchCalls', 'emergencyCalls', 'arrests', 'bolos', 'warrants', 'generalCitations', 'vehicleCitations', 'vehicleRegistrations', 'licenses'];
+const ACCOUNT_STATUSES = ['active', 'suspended', 'banned'];
+const ANSWER_TYPES = ['text', 'number', 'truefalse', 'multiplechoice'];
+const AUTOMATION_TRIGGERS = ['created', 'saved'];
+const AUTOMATION_OPS = ['equals', 'not_equals', 'contains', 'empty', 'not_empty'];
+// 通知音效事件与默认合成提示音（与 Sonoran 后台一致的 14 个事件）
+const SOUND_EVENT_KEYS = ['call_assigned', 'call_removed', 'call_priority', 'dispatch_update', 'call_closed', 'dispatch_note', 'new_call', 'emergency_call', 'unit_message', 'unit_emergency', 'signal_activated', 'signal_cleared', 'status_updated', 'timer_expired'];
+const SOUND_EVENT_TONES = {
+    call_assigned: 'chime', call_removed: 'ping', call_priority: 'beep', dispatch_update: 'ping',
+    call_closed: 'chime', dispatch_note: 'ping', new_call: 'alert', emergency_call: 'alert',
+    unit_message: 'ping', unit_emergency: 'alert', signal_activated: 'beep', signal_cleared: 'beep',
+    status_updated: 'ping', timer_expired: 'chime'
+};
+const DATA_VERSION = 2;
 
 function uid(prefix) {
     return prefix + '_' + crypto.randomBytes(4).toString('hex');
@@ -57,6 +72,38 @@ function slugList(list, maxItems, maxLen) {
     return list.map(function (v) { return text(v, maxLen || 30); }).filter(Boolean).slice(0, maxItems || 20);
 }
 
+// 音频地址：http(s)、站内路径或上传后的 data:audio 内联数据（限制体积，避免 admin.json 膨胀）
+function audioUrl(value, maxLen) {
+    const raw = String(value == null ? '' : value).trim();
+    if (!raw) { return ''; }
+    if (/^data:audio\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(raw)) {
+        return raw.length <= (maxLen || 420000) ? raw : '';
+    }
+    if (/^https?:\/\//i.test(raw) || (raw.charAt(0) === '/' && raw.charAt(1) !== '/')) {
+        return raw.slice(0, 300);
+    }
+    return '';
+}
+
+function monthKey() {
+    const d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1 < 10 ? '0' : '') + (d.getMonth() + 1);
+}
+
+function defaultSoundEvents() {
+    const out = {};
+    SOUND_EVENT_KEYS.forEach(function (k) {
+        out[k] = { url: '', tone: SOUND_EVENT_TONES[k] || 'chime' };
+    });
+    return out;
+}
+
+function defaultRecords() {
+    const out = {};
+    RECORD_KEYS.forEach(function (k) { out[k] = []; });
+    return out;
+}
+
 function hashPassword(password, salt) {
     return crypto.scryptSync(String(password), salt, 32).toString('hex');
 }
@@ -66,7 +113,7 @@ function seedData() {
     const now = Date.now();
     const ownerId = uid('acc');
     return {
-        version: 1,
+        version: DATA_VERSION,
         ownerId: ownerId,
         accounts: [{
             id: ownerId,
@@ -78,6 +125,7 @@ function seedData() {
             passwordHash: hashPassword('t3admin', salt),
             salt: salt,
             disabled: false,
+            status: 'active',
             createdAt: now,
             lastLogin: null
         }],
@@ -86,20 +134,27 @@ function seedData() {
             { id: uid('uid'), label: 'Badge Number', type: 'number', required: true },
             { id: uid('uid'), label: 'Callsign', type: 'text', required: true }
         ],
+        unitAssignments: [
+            { id: uid('ua'), username: 'admin', callsign: 'A-01', assignment: 'Patrol — Central' },
+            { id: uid('ua'), username: 'jdoe', callsign: 'A-02', assignment: 'Patrol — West' }
+        ],
+        agencies: [
+            { id: uid('ag'), name: 'San Diego Police Department', description: 'Primary law enforcement agency', color: '#5f7ea8' }
+        ],
         unitGroups: [],
         limits: {
             maxAccounts: 25,
             maxDepartments: 16,
             maxRecords: 500,
-            maxCivilianCharacters: 2,
+            maxCivilianCharacters: 100,
             requireApproval: false
         },
         unitStatuses: [
-            { id: uid('us'), code: '10-8', label: 'Available', color: '#5f9c82', default: true },
-            { id: uid('us'), code: '10-6', label: 'Busy', color: '#a89a5f', default: false },
-            { id: uid('us'), code: '10-7', label: 'Out of Service', color: '#8b929c', default: false },
-            { id: uid('us'), code: 'CODE 6', label: 'Investigating', color: '#5f7ea8', default: false },
-            { id: uid('us'), code: 'CODE 4', label: 'No Further Action', color: '#6b717c', default: false }
+            { id: uid('us'), code: 'BUSY', label: 'Busy', color: '#a89a5f', default: false },
+            { id: uid('us'), code: 'UNAVAILABLE', label: 'Unavailable / Out', color: '#8b929c', default: false },
+            { id: uid('us'), code: 'AVAILABLE', label: 'Available', color: '#5f9c82', default: true },
+            { id: uid('us'), code: 'ENROUTE', label: 'Enroute', color: '#5f7ea8', default: false },
+            { id: uid('us'), code: 'ON SCENE', label: 'On Scene', color: '#9188b8', default: false }
         ],
         callTypes: [
             { id: uid('ct'), code: '911', label: '911 Hang-up', priority: 'high', color: '#b0603f' },
@@ -110,29 +165,98 @@ function seedData() {
             { id: uid('ct'), code: 'ALM', label: 'Fire Alarm', priority: 'medium', color: '#b0603f' },
             { id: uid('ct'), code: 'WEL', label: 'Welfare Check', priority: 'low', color: '#9188b8' }
         ],
+        callLayouts: [{
+            id: uid('cl'),
+            name: 'Default call layout',
+            default: true,
+            sections: [
+                {
+                    id: uid('sec'), title: 'Call Origin',
+                    areas: [{ id: uid('area'), title: 'Origin', fields: [{ id: uid('fld'), label: 'Origin', type: 'text', placeholder: 'Example value' }] }]
+                },
+                {
+                    id: uid('sec'), title: 'Call Status',
+                    areas: [{ id: uid('area'), title: 'Status', fields: [
+                        { id: uid('fld'), label: 'Call Status', type: 'text', placeholder: 'Pending' },
+                        { id: uid('fld'), label: 'Priority', type: 'number', placeholder: '1' }
+                    ] }]
+                },
+                {
+                    id: uid('sec'), title: 'Location',
+                    areas: [{ id: uid('area'), title: 'Location', fields: [
+                        { id: uid('fld'), label: 'Postal', type: 'text', placeholder: 'Postal code' },
+                        { id: uid('fld'), label: 'Block', type: 'text', placeholder: 'Street block' },
+                        { id: uid('fld'), label: 'Address', type: 'text', placeholder: 'Full address' }
+                    ] }]
+                },
+                {
+                    id: uid('sec'), title: 'Call Details',
+                    areas: [{ id: uid('area'), title: 'Details', fields: [
+                        { id: uid('fld'), label: 'Call Title', type: 'text', placeholder: 'Call title' },
+                        { id: uid('fld'), label: '10-Codes', type: 'text', placeholder: '10-Codes' },
+                        { id: uid('fld'), label: 'Units', type: 'text', placeholder: 'Assigned units' },
+                        { id: uid('fld'), label: 'Call Description', type: 'textarea', placeholder: 'Describe the call' }
+                    ] }]
+                }
+            ]
+        }],
         quickLinks: [],
         automations: [
             { id: uid('au'), name: 'Broadcast new calls', trigger: 'call_created', action: 'notify_dispatch', target: 'dispatch', enabled: true }
         ],
+        recordAutomations: [{
+            id: uid('ra'),
+            name: 'Mark incident reviewed',
+            recordType: 'Incident Report',
+            trigger: 'saved',
+            enabled: false,
+            conditions: [{ field: 'location', operator: 'not_empty', value: '' }],
+            updates: [{ field: 'summary', value: 'Reviewed' }]
+        }],
         sounds: {
             enabled: true,
             volume: 0.6,
-            events: { call: 'chime', message: 'ping', alert: 'alert' }
+            events: defaultSoundEvents()
         },
-        discord: { webhookUrl: '', alerts: { call: true, unit: true, record: false, audit: false } },
+        discord: { webhookUrl: '', alerts: { call: true, unit: true, record: false, audit: false }, banner: true },
         servers: [
-            { id: uid('srv'), name: 'Main server', connectUrl: '', enabled: true }
+            { id: uid('srv'), name: 'Main server', description: 'Default server description', connectUrl: '', enabled: true }
         ],
         soundboard: [
-            { id: uid('sb'), label: 'Dispatch Beep', tone: 'beep', url: '', color: '#5f7ea8' },
-            { id: uid('sb'), label: 'Attention', tone: 'alert', url: '', color: '#b0603f' },
-            { id: uid('sb'), label: 'Chime', tone: 'chime', url: '', color: '#a89a5f' },
-            { id: uid('sb'), label: 'Ping', tone: 'ping', url: '', color: '#5f9c82' }
+            { id: uid('sb'), label: 'Dispatch Beep', tone: 'beep', url: '', color: '#5f7ea8', icon: 'broadcast' },
+            { id: uid('sb'), label: 'Attention', tone: 'alert', url: '', color: '#b0603f', icon: 'alert' },
+            { id: uid('sb'), label: 'Chime', tone: 'chime', url: '', color: '#a89a5f', icon: 'bell' },
+            { id: uid('sb'), label: 'Ping', tone: 'ping', url: '', color: '#5f9c82', icon: 'volume' }
         ],
         quickIntel: [
             { id: uid('qi'), label: 'Traffic stop', text: 'Unit out on a traffic stop. Plate and location to follow.' },
             { id: uid('qi'), label: 'Backup request', text: 'Requesting additional units to my location, code 3.' }
         ],
+        rapidIq: {
+            questions: [
+                { id: uid('rq'), key: 'aed', text: 'Is there a defibrillator (AED) available?', answerType: 'truefalse', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] },
+                { id: uid('rq'), key: 'age', text: 'What is the patient\'s age?', answerType: 'number', options: [] },
+                { id: uid('rq'), key: 'sex', text: 'What is the patient\'s sex?', answerType: 'multiplechoice', options: [{ value: 'male', label: 'Male' }, { value: 'female', label: 'Female' }, { value: 'other', label: 'Other' }] },
+                { id: uid('rq'), key: 'conscious', text: 'Is the patient conscious?', answerType: 'truefalse', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] },
+                { id: uid('rq'), key: 'breathing', text: 'Is the patient breathing?', answerType: 'truefalse', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] },
+                { id: uid('rq'), key: 'bleeding', text: 'Is there severe bleeding?', answerType: 'truefalse', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] },
+                { id: uid('rq'), key: 'aicd', text: 'Does the patient have an AICD?', answerType: 'truefalse', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] },
+                { id: uid('rq'), key: 'allergies', text: 'Does the patient have any known allergies?', answerType: 'text', options: [] },
+                { id: uid('rq'), key: 'medications', text: 'What medications is the patient taking?', answerType: 'text', options: [] },
+                { id: uid('rq'), key: 'pain', text: 'Rate the patient\'s pain level (0-10).', answerType: 'number', options: [] }
+            ],
+            defaultPaths: [
+                { id: uid('rp'), label: 'Medical — unconscious', value: 'aed,conscious,breathing' },
+                { id: uid('rp'), label: 'Trauma — bleeding', value: 'bleeding,age,sex' }
+            ],
+            codes: [
+                { id: uid('rp'), label: 'Cardiac Arrest', value: 'CA' },
+                { id: uid('rp'), label: 'Difficulty Breathing', value: 'DB' }
+            ],
+            flows: [
+                { id: uid('rp'), label: 'Primary survey', value: 'aed → conscious → breathing → bleeding' }
+            ]
+        },
         tenCodes: [
             { id: uid('tc'), code: '10-4', meaning: 'Acknowledged' },
             { id: uid('tc'), code: '10-20', meaning: 'Location' },
@@ -141,19 +265,21 @@ function seedData() {
             { id: uid('tc'), code: '10-97', meaning: 'Arrived on scene' },
             { id: uid('tc'), code: '10-99', meaning: 'Wanted or stolen' }
         ],
+        chargeTypes: ['Misdemeanor', 'Felony', 'Infraction', 'Warning'],
+        bondTypes: ['Citation Release', 'Recognizance Release', 'Cash Bail', 'Surety Bond', 'Property Bond', 'Federal Bail Bond', 'Immigration Bail Bond', 'No Bail'],
         penalCodes: [
-            { id: uid('pc'), code: 'PC 459', title: 'Burglary', cls: 'Felony', fine: 5000, jailMonths: 36, description: 'Unlawful entry into a structure with intent to commit a crime.' },
-            { id: uid('pc'), code: 'VC 22350', title: 'Basic Speed Law', cls: 'Infraction', fine: 250, jailMonths: 0, description: 'Driving at a speed unsafe for current conditions.' },
-            { id: uid('pc'), code: 'PC 240', title: 'Assault', cls: 'Misdemeanor', fine: 1500, jailMonths: 6, description: 'Unlawful attempt to injure another person.' }
+            { id: uid('pc'), code: 'PC 459', title: 'Burglary', cls: 'Felony', chargeType: 'Felony', bondType: 'Surety Bond', fine: 5000, jailMonths: 36, description: 'Unlawful entry into a structure with intent to commit a crime.' },
+            { id: uid('pc'), code: 'VC 22350', title: 'Basic Speed Law', cls: 'Infraction', chargeType: 'Infraction', bondType: 'Citation Release', fine: 250, jailMonths: 0, description: 'Driving at a speed unsafe for current conditions.' },
+            { id: uid('pc'), code: 'PC 240', title: 'Assault', cls: 'Misdemeanor', chargeType: 'Misdemeanor', bondType: 'Cash Bail', fine: 1500, jailMonths: 6, description: 'Unlawful attempt to injure another person.' }
         ],
         addresses: [
             { id: uid('ad'), street: '1400 Imperial Ave', city: 'San Diego', postal: '92101', zone: 'Central' },
             { id: uid('ad'), street: '100 Park Blvd', city: 'San Diego', postal: '92101', zone: 'Central' }
         ],
         searchTypes: [
-            { id: uid('st'), label: 'Person', fields: ['name', 'dob', 'license'] },
-            { id: uid('st'), label: 'Vehicle', fields: ['plate', 'vin', 'make', 'model'] },
-            { id: uid('st'), label: 'Address', fields: ['street', 'city', 'postal'] }
+            { id: uid('st'), label: 'Person', mode: 'basic', fields: [{ label: 'Name', placeholder: 'Full name' }] },
+            { id: uid('st'), label: 'Vehicle', mode: 'advanced', fields: [{ label: 'Plate', placeholder: 'License plate' }, { label: 'VIN', placeholder: 'Vehicle identification number' }, { label: 'Make', placeholder: 'Manufacturer' }, { label: 'Model', placeholder: 'Model' }] },
+            { id: uid('st'), label: 'Address', mode: 'basic', fields: [{ label: 'Street', placeholder: 'Street address' }] }
         ],
         recordTemplates: [
             {
@@ -174,7 +300,22 @@ function seedData() {
                 ]
             }
         ],
-        ai: { enabled: false, requests: 0, tokens: 0 },
+        records: Object.assign(defaultRecords(), {
+            civilians: [{ id: uid('rec'), name: 'John Doe', dob: '1990-04-12', job: 'Unemployed' }],
+            dispatchCalls: [{ id: uid('rec'), title: 'Welfare check', location: '1400 Imperial Ave', status: 'Closed' }]
+        }),
+        fivemSettings: { enabled: true, manualPush: false, liveMap: true, notifications: true, ipPort: '', resourceVersion: '1.0.0' },
+        datasyncSettings: { enabled: false, host: '', port: 3306, database: '', characters: true, licenses: true, vehicles: true, records: false },
+        discordRich: {
+            userId: '',
+            iconName: 'icon',
+            buttons: [{ label: 'Learn More', url: '' }, { label: 'Join our CAD!', url: '' }]
+        },
+        inferno: {
+            nodes: [{ id: uid('nd'), name: 'Emergency Services', parentId: '', route: '', priority: 0, enabled: true }]
+        },
+        discordRoleSync: { mappings: [] },
+        ai: { enabled: false, requests: 0, tokens: 0, month: monthKey(), history: [] },
         logs: [{
             id: uid('log'),
             time: now,
@@ -234,28 +375,39 @@ const CLEANERS = {
         }).filter(function (it) { return it.name; });
     },
     sounds: function (value) {
-        const events = (value && value.events) || {};
-        return {
-            enabled: value ? !!value.enabled : true,
-            volume: value ? number(value.volume, 0, 1, 0.6) : 0.6,
-            events: {
-                call: TONES.indexOf(events.call) >= 0 ? events.call : 'chime',
-                message: TONES.indexOf(events.message) >= 0 ? events.message : 'ping',
-                alert: TONES.indexOf(events.alert) >= 0 ? events.alert : 'alert'
+        const v = value && typeof value === 'object' ? value : {};
+        const src = v.events && typeof v.events === 'object' ? v.events : {};
+        // 旧版事件键迁移：call→new_call, message→unit_message, alert→emergency_call
+        const legacy = { call: 'new_call', message: 'unit_message', alert: 'emergency_call' };
+        const events = {};
+        SOUND_EVENT_KEYS.forEach(function (k) {
+            let raw = src[k];
+            if (raw === undefined) {
+                Object.keys(legacy).forEach(function (oldKey) {
+                    if (legacy[oldKey] === k && src[oldKey] !== undefined) { raw = src[oldKey]; }
+                });
             }
+            if (typeof raw === 'string') { raw = { url: '', tone: raw }; }
+            const item = raw && typeof raw === 'object' ? raw : {};
+            const tone = TONES.indexOf(item.tone) >= 0 && item.tone !== 'none' ? item.tone : (SOUND_EVENT_TONES[k] || 'chime');
+            events[k] = { url: audioUrl(item.url, 420000), tone: tone };
+        });
+        return {
+            enabled: v.enabled !== false,
+            volume: number(v.volume, 0, 1, 0.6),
+            events: events
         };
     },
     soundboard: function (items) {
         return items.slice(0, 40).map(function (it) {
             const tone = TONES.indexOf(it.tone) >= 0 && it.tone !== 'none' ? it.tone : 'beep';
-            const rawUrl = text(it.url, 300);
-            const url = /^https?:\/\//i.test(rawUrl) || (rawUrl.charAt(0) === '/' && rawUrl.charAt(1) !== '/') ? rawUrl : '';
             return {
                 id: text(it.id, 20) || uid('sb'),
                 label: text(it.label, 30),
                 tone: tone,
-                url: url,
-                color: color(it.color, '#8b929c')
+                url: audioUrl(it.url, 420000),
+                color: color(it.color, '#8b929c'),
+                icon: text(it.icon, 24) || 'broadcast'
             };
         }).filter(function (it) { return it.label; });
     },
@@ -279,17 +431,37 @@ const CLEANERS = {
     },
     penalCodes: function (items) {
         return items.slice(0, 500).map(function (it) {
-            const cls = ['Infraction', 'Misdemeanor', 'Felony'].indexOf(it.cls) >= 0 ? it.cls : 'Misdemeanor';
+            const chargeType = text(it.chargeType, 40) || text(it.cls, 40) || 'Misdemeanor';
             return {
                 id: text(it.id, 20) || uid('pc'),
                 code: text(it.code, 24),
                 title: text(it.title, 80),
-                cls: cls,
+                cls: chargeType,
+                chargeType: chargeType,
+                bondType: text(it.bondType, 60),
                 fine: number(it.fine, 0, 10000000, 0),
                 jailMonths: number(it.jailMonths, 0, 1200, 0),
                 description: multiline(it.description, 500)
             };
         }).filter(function (it) { return it.code || it.title; });
+    },
+    chargeTypes: function (items) {
+        if (!Array.isArray(items)) { return []; }
+        const out = [];
+        items.forEach(function (it) {
+            const s = text(typeof it === 'string' ? it : (it && (it.name || it.label)), 40);
+            if (s && out.indexOf(s) < 0) { out.push(s); }
+        });
+        return out.slice(0, 40);
+    },
+    bondTypes: function (items) {
+        if (!Array.isArray(items)) { return []; }
+        const out = [];
+        items.forEach(function (it) {
+            const s = text(typeof it === 'string' ? it : (it && (it.name || it.label)), 60);
+            if (s && out.indexOf(s) < 0) { out.push(s); }
+        });
+        return out.slice(0, 40);
     },
     addresses: function (items) {
         return items.slice(0, 500).map(function (it) {
@@ -303,11 +475,18 @@ const CLEANERS = {
         }).filter(function (it) { return it.street; });
     },
     searchTypes: function (items) {
-        return items.slice(0, 60).map(function (it) {
+        return (Array.isArray(items) ? items : []).slice(0, 60).map(function (it) {
+            const raw = Array.isArray(it.fields) ? it.fields : [];
+            const fields = raw.slice(0, 16).map(function (f) {
+                if (typeof f === 'string') { return { label: text(f, 40), placeholder: text(f, 60) }; }
+                const item = f && typeof f === 'object' ? f : {};
+                return { label: text(item.label, 40), placeholder: text(item.placeholder, 60) };
+            }).filter(function (f) { return f.label || f.placeholder; });
             return {
                 id: text(it.id, 20) || uid('st'),
                 label: text(it.label, 40),
-                fields: slugList(it.fields, 16, 30)
+                mode: it.mode === 'advanced' ? 'advanced' : 'basic',
+                fields: fields
             };
         }).filter(function (it) { return it.label; });
     },
@@ -347,7 +526,8 @@ const CLEANERS = {
             return {
                 id: text(it.id, 20) || uid('ug'),
                 name: text(it.name, 50),
-                members: slugList(it.members, 30, 30)
+                members: slugList(it.members, 30, 30),
+                persistent: it.persistent !== false
             };
         }).filter(function (it) { return it.name; });
     },
@@ -357,7 +537,7 @@ const CLEANERS = {
             maxAccounts: Math.round(number(v.maxAccounts, 1, 200, 25)),
             maxDepartments: Math.round(number(v.maxDepartments, 1, 32, 16)),
             maxRecords: Math.round(number(v.maxRecords, 0, 5000, 500)),
-            maxCivilianCharacters: Math.round(number(v.maxCivilianCharacters, 0, 50, 2)),
+            maxCivilianCharacters: Math.round(number(v.maxCivilianCharacters, 0, 100, 100)),
             requireApproval: !!v.requireApproval
         };
     },
@@ -373,7 +553,8 @@ const CLEANERS = {
                 unit: alerts.unit !== false,
                 record: !!alerts.record,
                 audit: !!alerts.audit
-            }
+            },
+            banner: v.banner !== false
         };
     },
     servers: function (items) {
@@ -381,10 +562,235 @@ const CLEANERS = {
             return {
                 id: text(it.id, 20) || uid('srv'),
                 name: text(it.name, 40),
+                description: multiline(it.description, 200) || 'Default server description',
                 connectUrl: text(it.connectUrl, 200),
                 enabled: it.enabled !== false
             };
         }).filter(function (it) { return it.name; });
+    },
+    unitAssignments: function (items) {
+        return (Array.isArray(items) ? items : []).slice(0, 500).map(function (it) {
+            return {
+                id: text(it.id, 20) || uid('ua'),
+                username: text(it.username, 24).toLowerCase(),
+                callsign: text(it.callsign, 16),
+                assignment: text(it.assignment, 80)
+            };
+        }).filter(function (it) { return it.username || it.callsign; });
+    },
+    agencies: function (items) {
+        return (Array.isArray(items) ? items : []).slice(0, 40).map(function (it) {
+            return {
+                id: text(it.id, 20) || uid('ag'),
+                name: text(it.name, 60),
+                description: multiline(it.description, 200),
+                color: color(it.color, '#5f7ea8')
+            };
+        }).filter(function (it) { return it.name; });
+    },
+    discordRoleSync: function (value) {
+        const v = value && typeof value === 'object' ? value : {};
+        const mappings = (Array.isArray(v.mappings) ? v.mappings : []).slice(0, 50).map(function (m) {
+            const item = m && typeof m === 'object' ? m : {};
+            return { discordRole: text(item.discordRole, 60), cadRole: text(item.cadRole, 40) };
+        }).filter(function (m) { return m.discordRole || m.cadRole; });
+        return { mappings: mappings };
+    },
+    callLayouts: function (items) {
+        const layouts = (Array.isArray(items) ? items : []).slice(0, 20).map(function (it) {
+            const v = it && typeof it === 'object' ? it : {};
+            const sections = (Array.isArray(v.sections) ? v.sections : []).slice(0, 30).map(function (sec) {
+                const s = sec && typeof sec === 'object' ? sec : {};
+                const areas = (Array.isArray(s.areas) ? s.areas : []).slice(0, 20).map(function (area) {
+                    const a = area && typeof area === 'object' ? area : {};
+                    const fields = (Array.isArray(a.fields) ? a.fields : []).slice(0, 40).map(function (f) {
+                        const item = f && typeof f === 'object' ? f : {};
+                        return {
+                            id: text(item.id, 20) || uid('fld'),
+                            label: text(item.label, 60),
+                            type: FIELD_TYPES.indexOf(item.type) >= 0 ? item.type : 'text',
+                            placeholder: text(item.placeholder, 80)
+                        };
+                    });
+                    return { id: text(a.id, 20) || uid('area'), title: text(a.title, 60) || 'Area', fields: fields };
+                });
+                return { id: text(s.id, 20) || uid('sec'), title: text(s.title, 60) || 'Section', areas: areas };
+            });
+            return {
+                id: text(v.id, 20) || uid('cl'),
+                name: text(v.name, 60) || 'Untitled layout',
+                default: !!v.default,
+                sections: sections
+            };
+        }).filter(function (it) { return it.name; });
+        if (layouts.length && !layouts.some(function (l) { return l.default; })) { layouts[0].default = true; }
+        return layouts;
+    },
+    rapidIq: function (value) {
+        const v = value && typeof value === 'object' ? value : {};
+        function optionList(arr) {
+            return (Array.isArray(arr) ? arr : []).slice(0, 20).map(function (o) {
+                const item = o && typeof o === 'object' ? o : {};
+                return { value: text(item.value, 40), label: text(item.label, 60) };
+            }).filter(function (o) { return o.value || o.label; });
+        }
+        const questions = (Array.isArray(v.questions) ? v.questions : []).slice(0, 150).map(function (q) {
+            const item = q && typeof q === 'object' ? q : {};
+            const type = ANSWER_TYPES.indexOf(item.answerType) >= 0 ? item.answerType : 'truefalse';
+            let options = optionList(item.options);
+            if (type === 'truefalse') { options = [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]; }
+            else if (type === 'text' || type === 'number') { options = []; }
+            const key = text(item.key, 40).replace(/[^a-zA-Z0-9_]/g, '_').toLowerCase();
+            return {
+                id: text(item.id, 20) || uid('rq'),
+                key: key || uid('q'),
+                text: multiline(item.text, 240),
+                answerType: type,
+                options: options
+            };
+        }).filter(function (q) { return q.text || q.key; });
+        function rows(arr) {
+            return (Array.isArray(arr) ? arr : []).slice(0, 100).map(function (r) {
+                if (typeof r === 'string') { return { id: uid('rp'), label: r.slice(0, 200), value: '' }; }
+                const item = r && typeof r === 'object' ? r : {};
+                return { id: text(item.id, 20) || uid('rp'), label: text(item.label, 200), value: text(item.value, 200) };
+            }).filter(function (r) { return r.label || r.value; });
+        }
+        return { questions: questions, defaultPaths: rows(v.defaultPaths), codes: rows(v.codes), flows: rows(v.flows) };
+    },
+    recordAutomations: function (items) {
+        return (Array.isArray(items) ? items : []).slice(0, 60).map(function (it) {
+            const v = it && typeof it === 'object' ? it : {};
+            const conditions = (Array.isArray(v.conditions) ? v.conditions : []).slice(0, 20).map(function (c) {
+                const item = c && typeof c === 'object' ? c : {};
+                return {
+                    field: text(item.field, 60),
+                    operator: AUTOMATION_OPS.indexOf(item.operator) >= 0 ? item.operator : 'equals',
+                    value: text(item.value, 120)
+                };
+            }).filter(function (c) { return c.field; });
+            const updates = (Array.isArray(v.updates) ? v.updates : []).slice(0, 20).map(function (u) {
+                const item = u && typeof u === 'object' ? u : {};
+                return { field: text(item.field, 60), value: text(item.value, 200) };
+            }).filter(function (u) { return u.field; });
+            return {
+                id: text(v.id, 20) || uid('ra'),
+                name: text(v.name, 60),
+                recordType: text(v.recordType, 60),
+                trigger: AUTOMATION_TRIGGERS.indexOf(v.trigger) >= 0 ? v.trigger : 'saved',
+                enabled: v.enabled !== false,
+                conditions: conditions,
+                updates: updates
+            };
+        }).filter(function (it) { return it.name || it.recordType; });
+    },
+    records: function (value) {
+        const v = value && typeof value === 'object' ? value : {};
+        const out = {};
+        RECORD_KEYS.forEach(function (k) {
+            const arr = Array.isArray(v[k]) ? v[k] : [];
+            out[k] = arr.slice(0, 500).map(function (it) {
+                if (!it || typeof it !== 'object') { return null; }
+                const clean = {};
+                Object.keys(it).slice(0, 30).forEach(function (rawKey) {
+                    const key = String(rawKey).replace(/[^a-zA-Z0-9_]/g, '').slice(0, 40);
+                    if (!key) { return; }
+                    const val = it[rawKey];
+                    if (typeof val === 'string') { clean[key] = val.slice(0, 500); }
+                    else if (typeof val === 'number' && isFinite(val)) { clean[key] = val; }
+                    else if (typeof val === 'boolean') { clean[key] = val; }
+                });
+                return Object.keys(clean).length ? clean : null;
+            }).filter(Boolean);
+        });
+        return out;
+    },
+    fivemSettings: function (value) {
+        const v = value && typeof value === 'object' ? value : {};
+        const pl = v.plugins && typeof v.plugins === 'object' ? v.plugins : {};
+        return {
+            enabled: v.enabled !== false,
+            manualPush: !!v.manualPush,
+            liveMap: v.liveMap !== false,
+            notifications: v.notifications !== false,
+            ipPort: text(v.ipPort, 80),
+            resourceVersion: text(v.resourceVersion, 20) || '1.0.0',
+            plugins: {
+                liveMap: pl.liveMap !== false,
+                notifications: pl.notifications !== false,
+                voice: pl.voice !== false,
+                bridge: !!pl.bridge
+            }
+        };
+    },
+    datasyncSettings: function (value) {
+        const v = value && typeof value === 'object' ? value : {};
+        return {
+            enabled: !!v.enabled,
+            host: text(v.host, 80),
+            port: Math.round(number(v.port, 1, 65535, 3306)),
+            database: text(v.database, 60),
+            characters: v.characters !== false,
+            licenses: v.licenses !== false,
+            vehicles: v.vehicles !== false,
+            records: !!v.records
+        };
+    },
+    discordRich: function (value) {
+        const v = value && typeof value === 'object' ? value : {};
+        const buttons = (Array.isArray(v.buttons) ? v.buttons : []).slice(0, 2);
+        while (buttons.length < 2) { buttons.push({ label: '', url: '' }); }
+        return {
+            userId: text(v.userId, 30),
+            iconName: text(v.iconName, 40) || 'icon',
+            buttons: buttons.map(function (b) {
+                const item = b && typeof b === 'object' ? b : {};
+                const url = text(item.url, 300);
+                return { label: text(item.label, 40), url: /^https?:\/\//i.test(url) ? url : '' };
+            })
+        };
+    },
+    inferno: function (value) {
+        const v = value && typeof value === 'object' ? value : {};
+        const nodes = (Array.isArray(v.nodes) ? v.nodes : []).slice(0, 200).map(function (n) {
+            const item = n && typeof n === 'object' ? n : {};
+            return {
+                id: text(item.id, 20) || uid('nd'),
+                name: text(item.name, 60),
+                parentId: text(item.parentId, 20),
+                route: text(item.route, 80),
+                priority: Math.round(number(item.priority, 0, 99, 1)),
+                enabled: item.enabled !== false
+            };
+        }).filter(function (n) { return n.name; });
+        const ids = {};
+        nodes.forEach(function (n) {
+            if (ids[n.id]) { n.id = uid('nd'); }
+            ids[n.id] = true;
+        });
+        // 清理指向不存在节点或自身的父级，避免出现悬空节点
+        nodes.forEach(function (n) {
+            if (n.parentId && (!ids[n.parentId] || n.parentId === n.id)) { n.parentId = ''; }
+        });
+        return { nodes: nodes };
+    },
+    ai: function (value) {
+        const v = value && typeof value === 'object' ? value : {};
+        const history = (Array.isArray(v.history) ? v.history : []).slice(-12).map(function (h) {
+            const item = h && typeof h === 'object' ? h : {};
+            return {
+                month: text(item.month, 7),
+                requests: Math.round(number(item.requests, 0, 1000000, 0)),
+                tokens: Math.round(number(item.tokens, 0, 1000000000, 0))
+            };
+        }).filter(function (h) { return h.month; });
+        return {
+            enabled: !!v.enabled,
+            requests: Math.round(number(v.requests, 0, 1000000, 0)),
+            tokens: Math.round(number(v.tokens, 0, 1000000000, 0)),
+            month: text(v.month, 7) || monthKey(),
+            history: history
+        };
     }
 };
 
@@ -417,6 +823,20 @@ module.exports = function createAdmin(filePath) {
             data.ownerId = seed.ownerId;
             persist();
         }
+        // 数据版本迁移：旧集合结构按新清洗规则升级，账户/密钥补齐新字段
+        if (data.version !== DATA_VERSION) {
+            COLLECTIONS.forEach(function (name) {
+                if (CLEANERS[name]) { data[name] = CLEANERS[name](data[name]); }
+            });
+            data.accounts.forEach(function (a) {
+                if (ACCOUNT_STATUSES.indexOf(a.status) < 0) { a.status = a.disabled ? 'suspended' : 'active'; }
+            });
+            data.keys.forEach(function (k) {
+                if (!Array.isArray(k.permissions)) { k.permissions = SECTIONS.slice(); }
+            });
+            data.version = DATA_VERSION;
+            persist();
+        }
         return data;
     }
 
@@ -430,6 +850,11 @@ module.exports = function createAdmin(filePath) {
         return (ROLE_SECTIONS[a.role] || []).slice();
     }
 
+    function statusOf(a) {
+        if (ACCOUNT_STATUSES.indexOf(a.status) >= 0) { return a.status; }
+        return a.disabled ? 'suspended' : 'active';
+    }
+
     function publicAccount(a) {
         return {
             id: a.id,
@@ -438,6 +863,7 @@ module.exports = function createAdmin(filePath) {
             unit: a.unit,
             role: a.role,
             permissions: accountPermissions(a),
+            status: statusOf(a),
             disabled: !!a.disabled,
             createdAt: a.createdAt,
             lastLogin: a.lastLogin
@@ -449,7 +875,9 @@ module.exports = function createAdmin(filePath) {
         const out = {
             ownerId: d.ownerId,
             accounts: d.accounts.map(publicAccount),
-            keys: d.keys,
+            keys: d.keys.map(function (k) {
+                return Object.assign({}, k, { permissions: Array.isArray(k.permissions) ? k.permissions : SECTIONS.slice() });
+            }),
             ai: d.ai,
             logs: d.logs.slice(0, LOG_LIMIT)
         };
@@ -469,18 +897,22 @@ module.exports = function createAdmin(filePath) {
         if (d.logs.length > LOG_LIMIT) { d.logs.length = LOG_LIMIT; }
     }
 
+    // 登录校验：失败返回 { error }，成功返回 { account }；封禁与停用给出明确提示
     function auth(username, password) {
         const d = ensure();
         const name = text(username, 40).toLowerCase();
         const account = d.accounts.find(function (a) { return a.username === name; });
-        if (!account || account.disabled) { return null; }
+        if (!account) { return { error: 'Invalid username or password' }; }
+        const status = statusOf(account);
+        if (status === 'banned') { return { error: 'This account has been banned' }; }
+        if (status === 'suspended' || account.disabled) { return { error: 'This account is suspended' }; }
         const attempt = Buffer.from(hashPassword(password || '', account.salt), 'hex');
         const stored = Buffer.from(account.passwordHash, 'hex');
-        if (attempt.length !== stored.length || !crypto.timingSafeEqual(attempt, stored)) { return null; }
+        if (attempt.length !== stored.length || !crypto.timingSafeEqual(attempt, stored)) { return { error: 'Invalid username or password' }; }
         account.lastLogin = Date.now();
         addLog(account.username, 'account.login', 'Signed in to admin');
         persist();
-        return publicAccount(account);
+        return { account: publicAccount(account) };
     }
 
     function saveAccount(payload, actor) {
@@ -502,12 +934,17 @@ module.exports = function createAdmin(filePath) {
             account.unit = unit;
             if (account.role !== 'owner') {
                 account.role = ASSIGNABLE_ROLES.indexOf(p.role) >= 0 ? p.role : account.role;
-                account.disabled = !!p.disabled;
+                const nextStatus = ACCOUNT_STATUSES.indexOf(p.status) >= 0 ? p.status : (p.disabled === true ? 'suspended' : (p.disabled === false ? 'active' : null));
+                if (nextStatus) { account.status = nextStatus; }
+                account.disabled = statusOf(account) !== 'active';
                 if (Array.isArray(p.permissions)) {
                     const perms = cleanSections(p.permissions);
                     if (!perms.length) { return { error: 'Select at least one admin section' }; }
                     account.permissions = perms;
                 }
+            } else {
+                account.status = 'active';
+                account.disabled = false;
             }
             if (p.password) {
                 if (String(p.password).length < 4) { return { error: 'Password must be at least 4 characters' }; }
@@ -538,10 +975,12 @@ module.exports = function createAdmin(filePath) {
             permissions: permissions,
             passwordHash: hashPassword(p.password, salt),
             salt: salt,
+            status: ACCOUNT_STATUSES.indexOf(p.status) >= 0 ? p.status : 'active',
             disabled: false,
             createdAt: Date.now(),
             lastLogin: null
         };
+        account.disabled = statusOf(account) !== 'active';
         d.accounts.push(account);
         addLog(actor, 'account.create', 'Created account ' + account.username);
         persist();
@@ -563,10 +1002,16 @@ module.exports = function createAdmin(filePath) {
         const d = ensure();
         const p = payload || {};
         if (d.keys.length >= 50) { return { error: 'Key limit reached' }; }
+        let permissions = SECTIONS.slice();
+        if (Array.isArray(p.permissions)) {
+            permissions = cleanSections(p.permissions);
+            if (!permissions.length) { return { error: 'Select at least one page permission' }; }
+        }
         const key = {
             id: uid('key'),
             label: text(p.label, 40) || 'Integration key',
             role: ['integration', 'readonly'].indexOf(p.role) >= 0 ? p.role : 'integration',
+            permissions: permissions,
             key: 't3k_' + crypto.randomBytes(18).toString('hex'),
             createdAt: Date.now(),
             lastUsed: null
@@ -624,25 +1069,66 @@ module.exports = function createAdmin(filePath) {
 
     function wipe(targets, actor) {
         const d = ensure();
-        const list = Array.isArray(targets) ? targets.filter(function (t) { return WIPE_TARGETS.indexOf(t) >= 0; }) : [];
+        function valid(t) {
+            if (WIPE_TARGETS.indexOf(t) >= 0) { return true; }
+            if (t === 'records') { return true; }
+            return t.indexOf('records:') === 0 && RECORD_KEYS.indexOf(t.slice(8)) >= 0;
+        }
+        const list = Array.isArray(targets) ? targets.filter(function (t) { return typeof t === 'string' && valid(t); }) : [];
         if (!list.length) { return { error: 'Nothing selected' }; }
+        const counts = {};
         list.forEach(function (t) {
-            if (t === 'logs') { d.logs = []; } else { d[t] = []; }
+            if (t === 'logs') { d.logs = []; return; }
+            if (t === 'records') {
+                RECORD_KEYS.forEach(function (k) {
+                    const arr = d.records && Array.isArray(d.records[k]) ? d.records[k] : [];
+                    counts['records:' + k] = arr.length;
+                    d.records[k] = [];
+                });
+                return;
+            }
+            if (t.indexOf('records:') === 0) {
+                const key = t.slice(8);
+                if (!d.records || typeof d.records !== 'object') { d.records = defaultRecords(); }
+                const arr = Array.isArray(d.records[key]) ? d.records[key] : [];
+                counts[t] = arr.length;
+                d.records[key] = [];
+                return;
+            }
+            if (Array.isArray(d[t])) { counts[t] = d[t].length; }
+            d[t] = [];
         });
         addLog(actor, 'danger.wipe', 'Wiped: ' + list.join(', '));
         persist();
-        return { ok: true, wiped: list };
+        return { ok: true, wiped: list, counts: counts };
+    }
+
+    // 重建记录索引：清点各类已保存记录并写入审计日志
+    function reindex(actor) {
+        const d = ensure();
+        if (!d.records || typeof d.records !== 'object') { d.records = defaultRecords(); }
+        const types = {};
+        let total = 0;
+        RECORD_KEYS.forEach(function (k) {
+            const n = Array.isArray(d.records[k]) ? d.records[k].length : 0;
+            types[k] = n;
+            total += n;
+        });
+        addLog(actor, 'records.reindex', 'Re-indexed ' + total + ' records');
+        persist();
+        return { ok: true, records: total, types: types };
     }
 
     function transfer(accountId, actor) {
         const d = ensure();
         const target = findAccount(accountId);
         if (!target) { return { error: 'Account not found' }; }
-        if (target.disabled) { return { error: 'Cannot transfer to a disabled account' }; }
+        if (statusOf(target) !== 'active') { return { error: 'Cannot transfer to a suspended or banned account' }; }
         if (target.id === d.ownerId) { return { error: 'Account already owns the community' }; }
         const current = findAccount(d.ownerId);
-        if (current) { current.role = 'admin'; }
+        if (current && current.id !== target.id) { current.role = 'admin'; }
         target.role = 'owner';
+        target.status = 'active';
         target.disabled = false;
         d.ownerId = target.id;
         addLog(actor, 'danger.transfer', 'Transferred ownership to ' + target.username);
@@ -669,6 +1155,7 @@ module.exports = function createAdmin(filePath) {
         saveCollection: saveCollection,
         clearLogs: clearLogs,
         wipe: wipe,
+        reindex: reindex,
         transfer: transfer,
         reset: reset,
         addLog: addLog,

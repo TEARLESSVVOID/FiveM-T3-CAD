@@ -32,7 +32,7 @@ async function readJson(req) {
             const chunks = [];
             req.on('data', function (c) {
                 size += c.length;
-                if (size > 1024 * 1024) { req.destroy(); reject(new Error('payload too large')); return; }
+                if (size > 8388608) { req.destroy(); reject(new Error('payload too large')); return; }
                 chunks.push(c);
             });
             req.on('end', function () { resolve(Buffer.concat(chunks).toString('utf8')); });
@@ -62,7 +62,7 @@ module.exports = [{
             if (!s) { return null; }
             const data = admin.publicData();
             const account = data.accounts.find(function (a) { return a.id === s.accountId; });
-            if (!account || account.disabled) { return null; }
+            if (!account || account.disabled || (account.status && account.status !== 'active')) { return null; }
             return { token: token, account: account };
         }
 
@@ -70,8 +70,12 @@ module.exports = [{
         if (action === 'login' && method === 'POST') {
             return readJson(req).then(function (body) {
                 if (!body) { return json(res, 400, { error: 'Bad request' }); }
-                const account = admin.auth(body.username, body.password);
-                if (!account) { return json(res, 401, { error: 'Invalid username or password' }); }
+                const result = admin.auth(body.username, body.password);
+                if (result.error) {
+                    const status = result.error === 'Invalid username or password' ? 401 : 403;
+                    return json(res, status, { error: result.error });
+                }
+                const account = result.account;
                 const token = ctx.sessions.create(account.id);
                 res.setHeader('Set-Cookie', COOKIE + '=' + token + '; HttpOnly; Path=/; SameSite=Lax; Max-Age=' + COOKIE_MAX_AGE);
                 json(res, 200, { account: account });
@@ -105,18 +109,35 @@ module.exports = [{
             return true;
         }
         const COLLECTION_SECTIONS = {
-            unitIdentifiers: 'access', unitGroups: 'access', limits: 'access',
-            unitStatuses: 'customization', callTypes: 'customization', quickLinks: 'customization',
-            automations: 'customization', sounds: 'customization', soundboard: 'customization', quickIntel: 'customization',
-            tenCodes: 'records', penalCodes: 'records', addresses: 'records', searchTypes: 'records', recordTemplates: 'records',
-            discord: 'integrations', servers: 'integrations'
+            unitIdentifiers: 'access', unitAssignments: 'access', agencies: 'access', unitGroups: 'access', limits: 'access',
+            discordRoleSync: ['access', 'integrations'],
+            unitStatuses: 'customization', callTypes: 'customization', callLayouts: 'customization', quickLinks: 'customization',
+            automations: 'customization', recordAutomations: 'customization', sounds: 'customization', soundboard: 'customization', quickIntel: 'customization', rapidIq: 'customization',
+            tenCodes: 'records', penalCodes: 'records', chargeTypes: 'records', bondTypes: 'records', addresses: 'records', searchTypes: 'records', recordTemplates: 'records', records: 'records',
+            discord: 'integrations', servers: 'integrations', fivemSettings: 'integrations', datasyncSettings: 'integrations', discordRich: 'integrations', inferno: 'integrations',
+            ai: 'system'
         };
+        // 集合权限：支持多个分区任一放行（例如 Discord 角色同步同时属于访问与集成）
+        function canCollection(name) {
+            const section = COLLECTION_SECTIONS[name];
+            if (!section) { return true; }
+            if (Array.isArray(section)) { return section.some(function (s) { return allow(s); }); }
+            return allow(section);
+        }
+        function collectionDenied(name) {
+            const section = COLLECTION_SECTIONS[name];
+            const first = Array.isArray(section) ? section[0] : section;
+            return denied(first || 'records');
+        }
 
         if (action === 'integration/info' && method === 'GET') {
             if (!allow('integrations')) { return denied('integrations'); }
             return json(res, 200, {
                 endpoint: 'http://' + (req.headers.host || 'localhost:' + (ctx.config.port || 3000)),
                 syncToken: ctx.config.syncToken || '',
+                apiKey: ctx.ensureApiKey(),
+                communityId: (ctx.config.community && ctx.config.community.id) || '',
+                communityUrl: 'http://' + (req.headers.host || 'localhost:' + (ctx.config.port || 3000)),
                 resourceName: 'T3-Core',
                 rosterFile: 'integrations/roster.lua',
                 routes: [
@@ -132,6 +153,18 @@ module.exports = [{
             const token = ctx.regenerateSyncToken();
             admin.log(actor, 'integration.regenerate', 'Regenerated FiveM sync token');
             return json(res, 200, { ok: true, syncToken: token });
+        }
+
+        if (action === 'integration/regenerate-api-key' && method === 'POST') {
+            if (!allow('integrations')) { return denied('integrations'); }
+            const apiKey = ctx.regenerateApiKey();
+            admin.log(actor, 'integration.api_key', 'Regenerated community API key');
+            return json(res, 200, { ok: true, apiKey: apiKey });
+        }
+
+        if (action === 'records/reindex' && method === 'POST') {
+            if (!allow('records')) { return denied('records'); }
+            return json(res, 200, admin.reindex(actor));
         }
 
         if (action === 'discord/test' && method === 'POST') {
@@ -170,7 +203,7 @@ module.exports = [{
                     logs: allow('system') ? full.logs : []
                 };
                 Object.keys(COLLECTION_SECTIONS).forEach(function (name) {
-                    if (allow(COLLECTION_SECTIONS[name]) && full[name] !== undefined) { visible[name] = full[name]; }
+                    if (canCollection(name) && full[name] !== undefined) { visible[name] = full[name]; }
                 });
             }
             return json(res, 200, {
@@ -210,7 +243,7 @@ module.exports = [{
             if (!allow('access')) { return denied('access'); }
             return readJson(req).then(function (body) {
                 if (!body) { return json(res, 400, { error: 'Bad request' }); }
-                if (body.id && body.id === session.account.id && body.disabled) {
+                if (body.id && body.id === session.account.id && (body.disabled || (body.status && body.status !== 'active'))) {
                     return json(res, 400, { error: 'You cannot disable your own account' });
                 }
                 if (!isOwner) {
@@ -269,8 +302,7 @@ module.exports = [{
         if (action === 'collection' && method === 'POST') {
             return readJson(req).then(function (body) {
                 if (!body || !body.name) { return json(res, 400, { error: 'Bad request' }); }
-                const section = COLLECTION_SECTIONS[body.name];
-                if (section && !allow(section)) { return denied(section); }
+                if (!canCollection(body.name)) { return collectionDenied(body.name); }
                 const value = body.value !== undefined ? body.value : body.items;
                 const result = admin.saveCollection(body.name, value, actor);
                 if (result.error) { return json(res, 400, result); }

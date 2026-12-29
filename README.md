@@ -77,7 +77,7 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
 
 - **Runs inside FiveM** — `fxmanifest.lua` declares `node_version '22'` and loads `website/server.js` as a server script. No external process, no `package.json`, no `node_modules`.
 - **Configuration-driven** — `config/website.json` defines `host`, `port`, `syncToken`, community name, theme, departments and portal copy.
-- **Admin console** — `GET /admin` ships with login-protected sections for Personnel & Access, Customization, Records & Codes, Integrations and System: accounts, permission keys, departments, theme, regional terminology, login screen, call types, unit statuses, sounds, 10-codes, penal codes, record templates, addresses, search types, logs and danger-zone tools. Every change hot-reloads the portal over SSE.
+- **Admin console** — `GET /admin` ships with login-protected sections for Personnel & Access, Customization, Records & Codes, Integrations and System mirroring Sonoran CAD admin: accounts (active / suspended / banned tabs, search, invite and Discord role sync), unit identifiers and assignments, permission keys with page permissions, agencies and departments, persistent unit groups, account rules, community information, style (menu style, call ID variables, timezone, terminology and menu labels, settings upload / export), custom login domain, dispatch call layout builder, unit status ordering, notification sounds (14 events, upload / default tone / preview), soundboard, RapidIQ, record automations, quick links, custom records, 10-codes, penal codes (charge / bond types, search, sort, column selection), addresses, search types with re-index, logs, AI usage chart, limits and plan matrix, donations, community ID change request, danger-zone tools (wipe by record type, ownership transfer with search, community reset), FiveM settings / plugins, database sync settings, Discord (invite bot, message push, role sync), Web API credentials and API key rotation, servers, Discord Rich Presence and Inferno pager. Every change hot-reloads the portal over SSE.
 - **Granular admin permissions** — every account can be limited to specific admin sections (Personnel & Access, Customization, Records & Codes, Integrations, System). The sidebar, deep links, API actions and the datasets returned by `/api/admin/data` all respect the allowed sections; roles are starting presets and the owner always keeps full access.
 - **Integrations section** — FiveM integration page with portal endpoint, sync token and one-click token rotation; database sync overview with a safe settings backup export (accounts, hashes and API keys excluded); Discord webhook alerts with a test message button and invite link; Web API docs with permission key management; multi-server registry.
 - **Regional & terminology settings** — Style panel exposes timezone, emergency number, call ID format (`{YEAR2}{MONTH}{DAY}{ID}`), 10-Code/BOLO names, code book, charge, bail and jail time labels plus currency symbol, all persisted to `website.json` and exposed through `/api/config`.
@@ -126,9 +126,11 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
 | `theme` | Accent color and display font; editable in the admin console with instant portal sync |
 | `departments` | Carousel cards, `/dept` game values and each card's click destination (`link`); editable in the admin console |
 | `portal` | Portal copy, layout toggles, background image, tint and shade |
-| `geo` | Timezone, emergency number, call ID format, 10-Code/BOLO names and legal/financial terminology; editable in Admin → Style |
+| `geo` | Timezone, emergency number, call ID format, menu style, community menu labels, 10-Code/BOLO names and legal/financial terminology; editable in Admin → Style |
+| `portal.customDomain` | Custom login screen domain (hostname only); editable in Admin → Custom login screen |
+| `community` | Community ID, name, subname, logo, website / Discord links and visibility toggles, voice keyword; editable in Admin → Community information and Community ID |
 
-Admin data (accounts, permission keys, status codes, record templates, Discord webhook settings, servers, logs) lives in `config/admin.json` and is managed from the admin console. The first-run account is `admin` / `t3admin` — change it under Personnel & Access → Accounts.
+Admin data (accounts with active / suspended / banned status, permission keys and page permissions, unit assignments, agencies, unit statuses, call layouts, call types, record automations, sounds, soundboard, RapidIQ, 10-codes, penal codes with charge / bond types, record templates, records, addresses, search types, quick links, Discord and role sync, servers, FiveM / database sync / Rich Presence / Inferno settings, AI usage, logs) lives in `config/admin.json` and is managed from the admin console. The first-run account is `admin` / `t3admin` — change it under Personnel & Access → Accounts.
 
 The game-side roster helper in `integrations/roster.lua` reads `departments` and `community.name` from `website.json`, collects online players (`/dept <id>` sets a player's department) and pushes them to `POST /api/state` every 10 seconds.
 
@@ -146,11 +148,12 @@ The game-side roster helper in `integrations/roster.lua` reads `departments` and
 | `POST` | `/api/admin/config` | Update community, theme, departments, portal copy, geo settings (broadcasts over SSE) |
 | `POST` | `/api/admin/account/save` · `/account/delete` | Create, update or remove accounts |
 | `POST` | `/api/admin/key/create` · `/key/delete` | Create or revoke permission keys (requires Access or Integrations) |
-| `POST` | `/api/admin/collection` | Save a dataset: unit statuses, call types, 10-codes, penal codes, addresses, search types, record templates, quick links, quick intelligence, soundboard, automation, unit identifiers, unit groups, limits, Discord settings, servers |
-| `GET` | `/api/admin/integration/info` | Portal endpoint, FiveM sync token and API route list (Integrations) |
-| `POST` | `/api/admin/integration/regenerate` | Rotate the FiveM sync token in `website.json` (Integrations) |
+| `POST` | `/api/admin/collection` | Save a dataset: unit statuses, call layouts, call types, record automations, 10-codes, charge / bond types, penal codes, records, addresses, search types, record templates, quick links, RapidIQ, soundboard, sounds, unit identifiers, unit assignments, agencies, unit groups, limits, Discord settings, Discord role sync, servers, FiveM / database sync / Discord Rich Presence / Inferno settings |
+| `GET` | `/api/admin/integration/info` | Portal endpoint, FiveM sync token, community ID / URL and API key (Integrations) |
+| `POST` | `/api/admin/integration/regenerate` · `/regenerate-api-key` | Rotate the FiveM sync token or the community API key in `website.json` (Integrations) |
 | `POST` | `/api/admin/discord/test` | Send a test message to a Discord webhook URL (Integrations) |
-| `POST` | `/api/admin/danger/wipe` · `/transfer` · `/delete` | Wipe datasets, transfer ownership, reset the community |
+| `POST` | `/api/admin/records/reindex` | Rebuild the records search index (Records → Search types) |
+| `POST` | `/api/admin/danger/wipe` · `/transfer` · `/delete` | Wipe datasets (including individual record types), transfer ownership, reset the community |
 
 Push state from the game server or any script:
 
