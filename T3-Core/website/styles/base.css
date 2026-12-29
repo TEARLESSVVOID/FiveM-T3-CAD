@@ -49,17 +49,7 @@
 }
 
 :root {
-    /* 机构夜班中性色阶：近黑底、发丝线、三档文字 */
-    --bg: #101114;
-    --surface: #16181c;
-    --surface-2: #1c1f24;
-    --hairline: rgba(255, 255, 255, 0.08);
-    --hairline-strong: rgba(255, 255, 255, 0.14);
-    --text-1: #e4e6ea;
-    --text-2: #9ba1ab;
-    --text-3: #6b717c;
-    --accent: #e2a33d;
-    --on-accent: #1c1406;
+    /* 颜色令牌由 styles/themes.css 统一定义（主题预设 + 特效），此处仅保留字体与缓动 */
     --font-display: "Barlow Condensed", "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", sans-serif;
     --font-ui: "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", sans-serif;
     --font-mono: "IBM Plex Mono", "Cascadia Mono", "Consolas", ui-monospace, monospace;
@@ -177,7 +167,7 @@ a {
 .consent-btn-primary {
     background: var(--accent);
     border-color: var(--accent);
-    color: #101114;
+    color: var(--on-accent);
 }
 
 .consent-btn-primary:hover { filter: brightness(1.08); }

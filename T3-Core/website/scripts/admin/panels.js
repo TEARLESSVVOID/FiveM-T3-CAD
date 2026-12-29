@@ -2,6 +2,7 @@
 import { el, btn, input, textarea, select, check, colorField, rangeField, field, readForm, listEditor, playTone, playSample, confirmDialog } from './controls.js';
 import { iconSvg } from './icons.js';
 import { SECTIONS, findSection } from './schema.js';
+import { THEMES, EFFECTS, findTheme, findEffect, applyTheme } from '../themes.js';
 
 function clone(v) { return JSON.parse(JSON.stringify(v)); }
 
@@ -470,11 +471,11 @@ function communityPanel(ctx) {
 }
 
 function stylePanel(ctx) {
-    const theme = ctx.config.theme || { accent: '#e2a33d', displayFont: 'Barlow Condensed' };
+    const theme = Object.assign({ preset: 'ember', effect: 'standard', accent: '#e2a33d', displayFont: 'Barlow Condensed' }, ctx.config.theme || {});
     const geo = ctx.config.geo || {};
     const terms = geo.terms || {};
     const labels = Object.assign({ civilian: 'Civilian', dmv: 'DMV', law: 'Law', police: 'Police', fire: 'Fire', ems: 'EMS', dispatch: 'Dispatch', admin: 'Admin' }, geo.menuLabels || {});
-    const p = frame(ctx, { title: 'Style', desc: 'Accent color, typography, regional and terminology settings.', icon: 'palette' }, {
+    const p = frame(ctx, { title: 'Style', desc: 'Theme preset, visual effects, accent color, typography and terminology settings.', icon: 'palette' }, {
         onSave: async function () {
             const data = readForm(p.body);
             const menuLabels = {};
@@ -482,7 +483,12 @@ function stylePanel(ctx) {
                 menuLabels[k] = data['geo_label_' + k];
             });
             await saveConfig(ctx, {
-                theme: { accent: data.accent, displayFont: data.displayFont },
+                theme: {
+                    preset: data.theme_preset,
+                    effect: data.theme_effect,
+                    accent: data.accent,
+                    displayFont: data.displayFont
+                },
                 geo: {
                     timezone: data.geo_timezone,
                     callIdFormat: data.geo_callIdFormat,
@@ -503,9 +509,78 @@ function stylePanel(ctx) {
             });
         }
     });
+    const themeCard = card(cardTitle('Theme'));
+    themeCard.appendChild(hint('Base palette used across the portal, department pages and admin. New presets are registered in scripts/themes.js and styles/themes.css.'));
+    const presetHid = document.createElement('input');
+    presetHid.type = 'hidden';
+    presetHid.dataset.name = 'theme_preset';
+    presetHid.value = findTheme(theme.preset).id;
+    const effectHid = document.createElement('input');
+    effectHid.type = 'hidden';
+    effectHid.dataset.name = 'theme_effect';
+    effectHid.value = findEffect(theme.effect).id;
+    const accentControl = colorField('accent', theme.accent);
+    const accentText = accentControl.querySelector('.color-hex');
+    const accentPicker = accentControl.querySelector('.color-swatch');
+
+    // 主题与特效共用卡片网格：色块取自注册表，点击切换选中态并触发实时预览
+    function buildCardGrid(items, currentId, onPick, withSwatch) {
+        const grid = el('div', withSwatch ? 'theme-grid' : 'effect-grid');
+        const cards = [];
+        function select(id) {
+            cards.forEach(function (c) { c.classList.toggle('is-active', c.dataset.value === id); });
+            onPick(id);
+            grid.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        items.forEach(function (item) {
+            const itemBtn = el('button', 'theme-card');
+            itemBtn.type = 'button';
+            itemBtn.dataset.value = item.id;
+            if (withSwatch) {
+                const sw = el('span', 'theme-swatch');
+                (item.swatch || []).forEach(function (color) {
+                    const seg = el('span');
+                    seg.style.background = color;
+                    sw.appendChild(seg);
+                });
+                itemBtn.appendChild(sw);
+            }
+            const title = el('span', 'theme-card-title');
+            title.appendChild(el('span', null, item.label));
+            const tick = el('span', 'theme-card-check');
+            tick.innerHTML = iconSvg('check', 14);
+            title.appendChild(tick);
+            itemBtn.appendChild(title);
+            itemBtn.appendChild(el('span', 'theme-card-desc', item.desc));
+            if (item.id === currentId) { itemBtn.classList.add('is-active'); }
+            itemBtn.addEventListener('click', function () { select(item.id); });
+            cards.push(itemBtn);
+            grid.appendChild(itemBtn);
+        });
+        return grid;
+    }
+
+    themeCard.appendChild(presetHid);
+    themeCard.appendChild(buildCardGrid(THEMES, findTheme(theme.preset).id, function (id) {
+        const picked = findTheme(id);
+        presetHid.value = picked.id;
+        // 选中预设时同步该主题的默认强调色，之后仍可单独自定义
+        accentText.value = picked.accent;
+        accentPicker.value = picked.accent;
+    }, true));
+
+    const effectCard = card(cardTitle('Visual effects'));
+    effectCard.appendChild(hint('Optional decorative layer rendered on top of the active theme.'));
+    effectCard.appendChild(effectHid);
+    effectCard.appendChild(buildCardGrid(EFFECTS, findEffect(theme.effect).id, function (id) {
+        effectHid.value = id;
+    }, false));
+
+    p.body.appendChild(themeCard);
+    p.body.appendChild(effectCard);
     p.body.appendChild(card(
         grid2(
-            field('Accent color', colorField('accent', theme.accent), 'Used for highlights, active dots and primary buttons.'),
+            field('Accent color', accentControl, 'Used for highlights, active dots and primary buttons.'),
             field('Display font', select('displayFont', theme.displayFont, [
                 { value: 'Barlow Condensed', label: 'Barlow Condensed — editorial' },
                 { value: 'IBM Plex Sans', label: 'IBM Plex Sans — neutral' }
@@ -547,8 +622,16 @@ function stylePanel(ctx) {
         document.documentElement.style.setProperty('--admin-preview-accent', accent);
         pv.style.setProperty('--pv-accent', accent);
         word.style.fontFamily = '"' + (data.displayFont === 'IBM Plex Sans' ? 'IBM Plex Sans' : 'Barlow Condensed') + '", "IBM Plex Sans", sans-serif';
+        // 实时预览：未保存的主题预设、特效与强调色立即套用到整个后台
+        applyTheme({
+            preset: data.theme_preset,
+            effect: data.theme_effect,
+            accent: accent,
+            displayFont: data.displayFont
+        });
     }
     p.body.addEventListener('input', refreshPreview);
+    p.body.addEventListener('change', refreshPreview);
     refreshPreview();
 
     // 地理与术语设置：与公开配置同步，供门户、记录与日志使用
@@ -4294,6 +4377,147 @@ function infernoPanel(ctx) {
     return p.root;
 }
 
+// ============ System ============
+
+// 版本与更新：服务端并发探测 GitHub API 与国内可达 CDN 镜像，后台只读取 /api/version
+function versionPanel(ctx) {
+    const upd = Object.assign({ enabled: true, repo: 'TEARLESSVVOID/FiveM-T3-CAD', branch: 'main' }, ctx.config.updates || {});
+    const p = frame(ctx, {
+        title: 'Version & updates',
+        desc: 'Check GitHub for new releases through built-in CDN mirrors, so checks stay reachable from mainland China.',
+        icon: 'download'
+    }, {
+        onSave: async function () {
+            const data = readForm(p.body);
+            await saveConfig(ctx, {
+                updates: {
+                    enabled: !!data.updates_enabled,
+                    repo: data.updates_repo,
+                    branch: data.updates_branch
+                }
+            });
+            loadVersion(false);
+        }
+    });
+
+    function tile(labelText) {
+        const box = el('div', 'version-tile');
+        box.appendChild(el('span', 'version-tile-label', labelText));
+        const value = el('span', 'version-tile-value', '—');
+        box.appendChild(value);
+        return { el: box, value: value };
+    }
+    const curTile = tile('Installed');
+    const latTile = tile('Latest');
+    const srcTile = tile('Mirror');
+    const tiles = el('div', 'version-grid');
+    tiles.appendChild(curTile.el);
+    tiles.appendChild(latTile.el);
+    tiles.appendChild(srcTile.el);
+
+    const statusRow = el('div', 'version-status');
+    const pill = el('span', 'version-pill', 'Not checked');
+    const statusText = el('span', null, 'Run a check to see if a newer release is published.');
+    statusRow.appendChild(pill);
+    statusRow.appendChild(statusText);
+
+    const notes = el('p', 'version-notes');
+    notes.hidden = true;
+
+    const checkBtn = btn('Check for updates', 'btn-ghost', 'swap');
+    const repoLink = el('a', 'btn btn-ghost');
+    repoLink.href = 'https://github.com/' + upd.repo + '/releases';
+    repoLink.target = '_blank';
+    repoLink.rel = 'noopener noreferrer';
+    repoLink.innerHTML = iconSvg('external', 14) + '<span>Open releases</span>';
+    const actionBar = el('div', 'data-toolbar');
+    actionBar.appendChild(checkBtn);
+    actionBar.appendChild(repoLink);
+
+    function renderInfo(info) {
+        if (!info) { return; }
+        curTile.value.textContent = info.current ? 'v' + info.current : '—';
+        latTile.value.textContent = info.latest ? 'v' + info.latest : '—';
+        srcTile.value.textContent = info.source && info.source.label ? info.source.label : '—';
+        pill.classList.remove('is-update', 'is-ok', 'is-error');
+        if (info.enabled === false) {
+            pill.textContent = 'Disabled';
+            statusText.textContent = 'Update checks are turned off below.';
+        } else if (info.error && !info.latest) {
+            pill.classList.add('is-error');
+            pill.textContent = 'Unreachable';
+            statusText.textContent = info.error || 'GitHub and all CDN mirrors failed.';
+        } else if (info.hasUpdate) {
+            pill.classList.add('is-update');
+            pill.textContent = 'Update available';
+            statusText.textContent = 'v' + info.latest + ' is available — you are on v' + info.current + '.';
+        } else if (info.latest) {
+            pill.classList.add('is-ok');
+            pill.textContent = 'Up to date';
+            statusText.textContent = 'You are running the latest release' + (info.checkedAt ? ' · checked ' + fmtTime(info.checkedAt) : '') + '.';
+        } else {
+            pill.textContent = 'Waiting';
+            statusText.textContent = 'No version information yet.';
+        }
+        if (info.notes) {
+            notes.hidden = false;
+            notes.textContent = info.notes;
+        } else {
+            notes.hidden = true;
+            notes.textContent = '';
+        }
+        if (info.repo) { repoLink.href = 'https://github.com/' + info.repo + '/releases'; }
+    }
+
+    async function loadVersion(force) {
+        checkBtn.disabled = true;
+        pill.classList.remove('is-update', 'is-ok', 'is-error');
+        pill.textContent = 'Checking...';
+        statusText.textContent = 'Probing GitHub and CDN mirrors';
+        try {
+            let info;
+            if (force) {
+                info = await ctx.request('version/check', {});
+            } else {
+                const res = await fetch('/api/version');
+                info = await res.json();
+            }
+            renderInfo(info);
+            if (ctx.setVersionInfo) { ctx.setVersionInfo(info); }
+        } catch (err) {
+            pill.classList.add('is-error');
+            pill.textContent = 'Unreachable';
+            statusText.textContent = 'Could not run a version check.';
+        } finally {
+            checkBtn.disabled = false;
+        }
+    }
+    checkBtn.addEventListener('click', function () { loadVersion(true); });
+
+    const statusCard = card(
+        cardTitle('Release status'),
+        tiles,
+        statusRow,
+        notes,
+        actionBar
+    );
+    p.body.appendChild(statusCard);
+
+    const settingsCard = card(
+        cardTitle('Update source'),
+        grid2(
+            field('GitHub repository', input({ name: 'updates_repo', value: upd.repo, placeholder: 'owner/repo' }), 'Repository in owner/name form; a full github.com URL also works.'),
+            field('Branch', input({ name: 'updates_branch', value: upd.branch, placeholder: 'main' }), 'Used by CDN mirrors to read fxmanifest.lua when no release exists.')
+        ),
+        check('updates_enabled', 'Check for updates and show version status to admins', upd.enabled),
+        hint('The browser only calls this server (/api/version). The server races GitHub API, jsDelivr (Fastly / Gcore), ghproxy.net, gh-proxy.com, ghfast.top and GitHub Raw, keeps the first valid reply and caches it for 10 minutes.')
+    );
+    p.body.appendChild(settingsCard);
+
+    loadVersion(false);
+    return p.root;
+}
+
 const PANELS = {
     fivem: fiveMPanel,
     datasync: dataSyncPanel,
@@ -4325,6 +4549,7 @@ const PANELS = {
     addresses: addressesPanel,
     searchtypes: searchTypesPanel,
     logs: logsPanel,
+    version: versionPanel,
     ai: aiPanel,
     limitsinfo: limitsInfoPanel,
     donations: donationsPanel,

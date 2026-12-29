@@ -32,7 +32,7 @@ export const SECTIONS = [
                 label: 'Community appearance',
                 rows: [
                     { id: 'community', title: 'Community information', desc: 'Community identity, links and voice keyword.', icon: 'building' },
-                    { id: 'style', title: 'Style', desc: 'Accent color, typography, regional and terminology settings.', icon: 'palette' },
+                    { id: 'style', title: 'Style', desc: 'Theme preset, visual effects, accent color, typography and terminology.', icon: 'palette' },
                     { id: 'login', title: 'Custom login screen', desc: 'Custom domain, background, tint and portal copy.', icon: 'log-in' }
                 ]
             },
@@ -114,6 +114,7 @@ export const SECTIONS = [
             {
                 label: 'Activity and usage',
                 rows: [
+                    { id: 'version', title: 'Version & updates', desc: 'Check GitHub for new releases through built-in CDN mirrors.', icon: 'download' },
                     { id: 'logs', title: 'Logs', desc: 'What administrators changed and when.', icon: 'history' },
                     { id: 'ai', title: 'AI usage', desc: 'How much AI your community used.', icon: 'cpu' },
                     { id: 'limitsinfo', title: 'Limits', desc: 'See what the community is limited to.', icon: 'gauge' }

@@ -3,6 +3,7 @@
 // 底栏文案、按钮与循环指示显隐均由 config.portal 驱动，后期可在管理员页面修改
 import { getDepartments } from './departments.js';
 import { updateBadges } from './cards.js';
+import { applyTheme } from './themes.js';
 
 const PORTAL_DEFAULTS = {
     joinLabel: 'Join Discord',
@@ -46,14 +47,8 @@ function applyBackground(p) {
     }
 }
 
-// 主题：管理员在后台修改强调色与标题字体后立即生效
-export function applyTheme(theme) {
-    const t = theme || {};
-    const accent = /^#[0-9a-fA-F]{6}$/.test(t.accent || '') ? t.accent : '#e2a33d';
-    const display = t.displayFont === 'IBM Plex Sans' ? 'IBM Plex Sans' : 'Barlow Condensed';
-    document.documentElement.style.setProperty('--accent', accent);
-    document.documentElement.style.setProperty('--font-display', '"' + display + '", "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", sans-serif');
-}
+// 主题：统一交给共享主题注册表应用（预设主题 + 特效 + 强调色 + 标题字体）
+export { applyTheme } from './themes.js';
 
 export function applyCommunity(cfg) {
     const community = cfg.community || {};

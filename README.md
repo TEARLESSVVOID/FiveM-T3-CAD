@@ -81,6 +81,8 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
 - **Granular admin permissions** — every account can be limited to specific admin sections (Personnel & Access, Customization, Records & Codes, Integrations, System). The sidebar, deep links, API actions and the datasets returned by `/api/admin/data` all respect the allowed sections; roles are starting presets and the owner always keeps full access.
 - **Integrations section** — FiveM integration page with portal endpoint, sync token and one-click token rotation; database sync overview with a safe settings backup export (accounts, hashes and API keys excluded); Discord webhook alerts with a test message button and invite link; Web API docs with permission key management; multi-server registry.
 - **Regional & terminology settings** — Style panel exposes timezone, emergency number, call ID format (`{YEAR2}{MONTH}{DAY}{ID}`), 10-Code/BOLO names, code book, charge, bail and jail time labels plus currency symbol, all persisted to `website.json` and exposed through `/api/config`.
+- **Theme presets & visual effects** — five palettes (Ember, Midnight, Emerald, Crimson, Violet) and three effects (Standard, Glow, Aurora) live in a small registry shared by the portal, department pages and admin. Style panel previews changes live before saving; new palettes or effects are a one-file registration in `scripts/themes.js` plus a matching block in `styles/themes.css` (see [Themes & effects](#themes--effects)).
+- **Version check through CDN mirrors** — System → Version & updates compares the local `fxmanifest.lua` version with GitHub. Because `api.github.com` and `raw.githubusercontent.com` are unreliable from mainland China, the server races GitHub API, jsDelivr (Fastly / Gcore), jsDelivr data API, GitHub Tags, ghproxy.net, gh-proxy.com, ghfast.top and GitHub Raw in parallel, keeps the first valid reply and caches it for 10 minutes. Browsers only call the local `GET /api/version`; the sidebar shows the running version and an update badge when a newer release exists.
 - **Record builder tools** — record template fields support flags (Required, Read-only, Supervisor only, Limited edit, Show in lookup). Templates can be exported as JSON, duplicated, and imported from JSON for sharing between communities.
 - **Bulk data migration** — 10-Codes and Penal Codes import/export JSON and CSV (quoted CSV, common aliases such as `name`, `class`, `bondAmount`, `months`), validated against list limits. Soundboard tones accept custom audio URLs plus button colors, and audit logs support text, user, type and date filters with CSV export.
 - **Department pages** — clicking a centered department card opens its own page at `/dept/<id>` with live on-duty roster, poster and quick links (Admin goes to `/admin`). Every department's destination is editable through the `link` field in Admin → Departments — a site path or an `https://` address.
@@ -99,7 +101,8 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
     "syncToken": "t3-local-dev-token",
     "community": { "name": "San Diego", "logo": "/media/images/server-logo.webp", "id": "t3-community" },
     "discordUrl": "#",
-    "theme": { "accent": "#e2a33d", "displayFont": "Barlow Condensed" },
+    "theme": { "preset": "ember", "effect": "standard", "accent": "#e2a33d", "displayFont": "Barlow Condensed" },
+    "updates": { "enabled": true, "repo": "TEARLESSVVOID/FiveM-T3-CAD", "branch": "main" },
     "departments": [
         { "id": "civilian", "label": "Civilian", "role": "General public", "color": "#8f9463", "visible": true, "link": "/dept/civilian" },
         { "id": "admin", "label": "Admin", "role": "Server operations", "color": "#8b929c", "visible": true, "link": "/admin" }
@@ -123,7 +126,8 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
 | `syncToken` | Shared secret required by `POST /api/state` |
 | `community.name` / `community.logo` / `community.id` | Community identity shown in the portal and admin console |
 | `discordUrl` | Target of the portal join button |
-| `theme` | Accent color and display font; editable in the admin console with instant portal sync |
+| `theme` | Theme preset (`ember`, `midnight`, `emerald`, `crimson`, `violet`), visual effect (`standard`, `glow`, `aurora`), accent color and display font; editable in Admin → Style with live preview and instant portal sync |
+| `updates` | Version check settings: `enabled` toggle, GitHub `repo` (`owner/name`) and `branch` used to read `T3-Core/fxmanifest.lua`; editable in Admin → Version & updates |
 | `departments` | Carousel cards, `/dept` game values and each card's click destination (`link`); editable in the admin console |
 | `portal` | Portal copy, layout toggles, background image, tint and shade |
 | `geo` | Timezone, emergency number, call ID format, menu style, community menu labels, 10-Code/BOLO names and legal/financial terminology; editable in Admin → Style |
@@ -141,11 +145,13 @@ The game-side roster helper in `integrations/roster.lua` reads `departments` and
 | `GET` | `/api/events` | Server-Sent Events stream of the current state |
 | `GET` | `/api/state` | Returns the latest state snapshot |
 | `POST` | `/api/state` | Replaces the state; requires `x-t3-token` |
-| `GET` | `/api/config` | Public community configuration (community, theme, departments, portal, geo) |
+| `GET` | `/api/config` | Public community configuration (community, theme, departments, portal, geo, updates) |
+| `GET` | `/api/version` | Version check result (installed version, latest version, update flag, mirror used, release notes); served from cache, `?refresh=1` forces a re-check, proxied through CDN mirrors by the server |
 | `GET` | `/admin` | Admin console (session cookie after sign-in) |
 | `POST` | `/api/admin/login` | Sign in with a community account; sets an HttpOnly session cookie |
 | `GET` | `/api/admin/data` | Editable configuration and admin datasets filtered to the account's allowed sections |
-| `POST` | `/api/admin/config` | Update community, theme, departments, portal copy, geo settings (broadcasts over SSE) |
+| `POST` | `/api/admin/config` | Update community, theme, departments, portal copy, geo and update settings (broadcasts over SSE) |
+| `POST` | `/api/admin/version/check` | Force a fresh GitHub / CDN mirror version check (System permission) |
 | `POST` | `/api/admin/account/save` · `/account/delete` | Create, update or remove accounts |
 | `POST` | `/api/admin/key/create` · `/key/delete` | Create or revoke permission keys (requires Access or Integrations) |
 | `POST` | `/api/admin/collection` | Save a dataset: unit statuses, call layouts, call types, record automations, 10-codes, charge / bond types, penal codes, records, addresses, search types, record templates, quick links, RapidIQ, soundboard, sounds, unit identifiers, unit assignments, agencies, unit groups, limits, Discord settings, Discord role sync, servers, FiveM / database sync / Discord Rich Presence / Inferno settings |
@@ -170,6 +176,18 @@ curl -X POST http://127.0.0.1:3000/api/state \
   }'
 ```
 
+### Themes & effects
+
+All colors are CSS variables in `styles/themes.css`; `html[data-theme="ember"]` defines the base tokens (`--bg`, `--surface`, `--surface-2`, `--hairline`, `--hairline-strong`, `--text-1`, `--text-2`, `--text-3`, `--accent`, `--accent-rgb`, `--on-accent`). Each preset is one selector block, each effect is one `html[data-effect="…"]` block, and `scripts/themes.js` holds the `THEMES` / `EFFECTS` registry used by the Style picker, the portal, department pages and admin.
+
+Adding a preset:
+
+1. Append `{ id: 'ocean', label: 'Ocean', desc: '…', accent: '#38bdf8', swatch: ['#081018', '#12202e', '#38bdf8'] }` to `THEMES` in `scripts/themes.js`.
+2. Copy the `html[data-theme="violet"] { … }` block in `styles/themes.css` to `html[data-theme="ocean"] { … }` with the new colors.
+3. Add `'ocean'` to `THEME_PRESETS` and `THEME_ACCENTS` in `website/server.js` so saves from the admin console are accepted.
+
+Adding an effect: register it in `EFFECTS` in `scripts/themes.js`, add `html[data-effect="…"]` rules in `styles/themes.css` (the `glow` and `aurora` blocks are good templates, including their `prefers-reduced-motion` fallbacks) and append the id to `THEME_EFFECTS` in `website/server.js`.
+
 ### Structure
 
 ```text
@@ -181,11 +199,11 @@ T3-Core/
 ├── integrations/           # roster.lua pushes online players to /api/state
 └── website/
     ├── server.js           # HTTP server, static routing, API scanning
-    ├── server/             # sse.js, state.js, admin.js
-    ├── api/                # Auto-registered route modules (config, state, admin)
+    ├── server/             # sse.js, state.js, admin.js, version.js (CDN version check)
+    ├── api/                # Auto-registered route modules (config, state, admin, version)
     ├── pages/              # index.html, department.html, admin.html
-    ├── styles/             # base.css, topbar.css, portal.css, department.css, admin.css
-    ├── scripts/            # shared portal modules + scripts/admin/ console modules
+    ├── styles/             # themes.css (tokens / presets / effects), base.css, topbar.css, portal.css, department.css, admin.css
+    ├── scripts/            # shared portal modules (incl. themes.js registry) + scripts/admin/ console modules
     └── media/
         ├── images/
         ├── videos/

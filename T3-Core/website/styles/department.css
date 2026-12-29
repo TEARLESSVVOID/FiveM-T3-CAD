@@ -1,6 +1,6 @@
 /* 部门详情页：与门户同一套夜班视觉，点击门户部门卡片进入对应部门站点 */
 .dept-body {
-    background-color: #0c0d10;
+    background-color: var(--bg);
     background-image: none;
     min-height: 100vh;
     overflow-x: hidden;
@@ -13,7 +13,7 @@
     pointer-events: none;
     background:
         radial-gradient(46% 62% at 76% 34%, var(--dept-color, #5f7ea8) 0%, transparent 70%),
-        radial-gradient(36% 48% at 12% 88%, rgba(226, 163, 61, 0.08) 0%, transparent 72%);
+        radial-gradient(36% 48% at 12% 88%, rgba(var(--accent-rgb), 0.08) 0%, transparent 72%);
     opacity: 0.24;
     transition: background-color 0.4s var(--ease);
 }

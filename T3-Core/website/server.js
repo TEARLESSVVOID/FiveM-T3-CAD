@@ -60,11 +60,47 @@ const DEPARTMENT_DEFAULTS = [
 ];
 
 const THEME_DEFAULTS = {
+    preset: 'ember',
+    effect: 'standard',
     accent: '#e2a33d',
     displayFont: 'Barlow Condensed'
 };
 
+// 主题预设与特效白名单：与 scripts/themes.js、styles/themes.css 中的 id 一一对应
+const THEME_PRESETS = ['ember', 'midnight', 'emerald', 'crimson', 'violet'];
+const THEME_EFFECTS = ['standard', 'glow', 'aurora'];
+// 各主题预设的默认强调色：未显式设置 accent 时按预设回退
+const THEME_ACCENTS = {
+    ember: '#e2a33d',
+    midnight: '#5b9dff',
+    emerald: '#3ecf8e',
+    crimson: '#e0564f',
+    violet: '#a07bff'
+};
 const DISPLAY_FONTS = ['Barlow Condensed', 'IBM Plex Sans'];
+
+// GitHub 版本检查默认设置：repo 为 owner/name，branch 为读取 fxmanifest.lua 版本号的分支
+const UPDATE_DEFAULTS = {
+    enabled: true,
+    repo: 'TEARLESSVVOID/FiveM-T3-CAD',
+    branch: 'main'
+};
+
+function normalizeUpdates(u) {
+    const s = u && typeof u === 'object' ? u : {};
+    const repo = String(s.repo || '').trim()
+        .replace(/^https?:\/\/github\.com\//i, '')
+        .replace(/\.git$/i, '')
+        .replace(/^\/+|\/+$/g, '');
+    const validRepo = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(repo) ? repo : UPDATE_DEFAULTS.repo;
+    const rawBranch = String(s.branch || '').trim();
+    const validBranch = /^[A-Za-z0-9._\/-]{1,80}$/.test(rawBranch) ? rawBranch : UPDATE_DEFAULTS.branch;
+    return {
+        enabled: s.enabled === undefined ? UPDATE_DEFAULTS.enabled : !!s.enabled,
+        repo: validRepo,
+        branch: validBranch
+    };
+}
 
 // 地理与术语设置：时区、呼叫编号格式、紧急号码以及法律/财务术语名称
 const GEO_DEFAULTS = {
@@ -197,8 +233,11 @@ function normalizeDepartments(list) {
 
 function normalizeTheme(theme) {
     const t = theme && typeof theme === 'object' ? theme : {};
+    const preset = THEME_PRESETS.indexOf(t.preset) >= 0 ? t.preset : THEME_DEFAULTS.preset;
     return {
-        accent: /^#[0-9a-fA-F]{6}$/.test(String(t.accent || '')) ? String(t.accent).toLowerCase() : THEME_DEFAULTS.accent,
+        preset: preset,
+        effect: THEME_EFFECTS.indexOf(t.effect) >= 0 ? t.effect : THEME_DEFAULTS.effect,
+        accent: /^#[0-9a-fA-F]{6}$/.test(String(t.accent || '')) ? String(t.accent).toLowerCase() : (THEME_ACCENTS[preset] || THEME_DEFAULTS.accent),
         displayFont: DISPLAY_FONTS.indexOf(t.displayFont) >= 0 ? t.displayFont : THEME_DEFAULTS.displayFont
     };
 }
@@ -220,6 +259,9 @@ const admin = require(path.join(BASE_DIR, 'server', 'admin.js'))(
         if (typeof ctx !== 'undefined' && ctx && ctx.broadcastAdminChange) { ctx.broadcastAdminChange(); }
     }
 );
+
+// 版本检查器：并发探测 GitHub API 与国内可达 CDN 镜像，结果短时缓存
+const version = require(path.join(BASE_DIR, 'server', 'version.js'))(BASE_DIR);
 
 // 管理员会话：内存保存，12 小时过期，通过 HttpOnly Cookie 携带
 const sessions = new Map();
@@ -380,7 +422,8 @@ const ctx = {
                 theme: normalizeTheme(config.theme),
                 departments: normalizeDepartments(config.departments),
                 portal: Object.assign({}, PORTAL_DEFAULTS, config.portal || {}),
-                geo: normalizeGeo(config.geo)
+                geo: normalizeGeo(config.geo),
+                updates: normalizeUpdates(config.updates)
             };
         }
         return pubConfigCache;
@@ -395,9 +438,15 @@ const ctx = {
             theme: pub.theme,
             departments: pub.departments,
             portal: pub.portal,
-            geo: pub.geo
+            geo: pub.geo,
+            updates: pub.updates
         };
     },
+    // 版本检查：force 为管理员手动刷新，其余读取 10 分钟缓存
+    versionCheck(force) {
+        return version.check(force, normalizeUpdates(config.updates));
+    },
+    localVersion: version.current,
     sessions: {
         create(accountId) {
             const token = crypto.randomBytes(24).toString('hex');
@@ -426,7 +475,8 @@ const ctx = {
             theme: clone(THEME_DEFAULTS),
             departments: clone(DEPARTMENT_DEFAULTS),
             portal: clone(PORTAL_DEFAULTS),
-            geo: clone(GEO_DEFAULTS)
+            geo: clone(GEO_DEFAULTS),
+            updates: clone(UPDATE_DEFAULTS)
         };
         Object.keys(config).forEach(function (k) { delete config[k]; });
         Object.assign(config, fresh);
@@ -475,6 +525,9 @@ const ctx = {
                 terms: Object.assign({}, cur.terms, patch.geo.terms || {}),
                 menuLabels: Object.assign({}, cur.menuLabels, patch.geo.menuLabels || {})
             }));
+        }
+        if (patch.updates && typeof patch.updates === 'object') {
+            config.updates = normalizeUpdates(Object.assign({}, normalizeUpdates(config.updates), pick(patch.updates, ['enabled', 'repo', 'branch'])));
         }
         lastRawConfig = JSON.stringify(config, null, 4) + '\n';
         fs.writeFileSync(configPath, lastRawConfig);

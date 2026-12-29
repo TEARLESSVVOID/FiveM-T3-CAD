@@ -15,6 +15,8 @@
     },
     "discordUrl": "#",
     "theme": {
+        "preset": "ember",
+        "effect": "standard",
         "accent": "#e2a33d",
         "displayFont": "Barlow Condensed"
     },
@@ -130,5 +132,10 @@
             "jailTimeName": "Jail Time",
             "currency": "$"
         }
+    },
+    "updates": {
+        "enabled": true,
+        "repo": "TEARLESSVVOID/FiveM-T3-CAD",
+        "branch": "main"
     }
 }

@@ -149,6 +149,22 @@ module.exports = [{
             return denied(first || 'records');
         }
 
+        if (action === 'version/check' && method === 'POST') {
+            if (!allow('system')) { return denied('system'); }
+            return ctx.versionCheck(true).then(function (info) {
+                return json(res, 200, Object.assign({ ok: !info.error }, info));
+            }).catch(function (err) {
+                return json(res, 200, {
+                    ok: false,
+                    current: ctx.localVersion,
+                    latest: null,
+                    hasUpdate: false,
+                    error: String((err && err.message) || 'Version check failed'),
+                    checkedAt: new Date().toISOString()
+                });
+            });
+        }
+
         if (action === 'integration/info' && method === 'GET') {
             if (!allow('integrations')) { return denied('integrations'); }
             return json(res, 200, {

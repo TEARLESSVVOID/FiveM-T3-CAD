@@ -5,6 +5,7 @@ import { renderAdminPanel } from './panels.js';
 import { iconSvg } from './icons.js';
 import { el, confirmDialog } from './controls.js';
 import { initConsent, getPreference, setPreference } from '../cookies.js';
+import { applyTheme } from '../themes.js';
 
 function $(id) { return document.getElementById(id); }
 
@@ -19,7 +20,8 @@ const state = {
     pendingSync: false,
     syncTimer: null,
     es: null,
-    esBroken: false
+    esBroken: false,
+    versionInfo: null
 };
 
 function toast(message, type) {
@@ -115,6 +117,8 @@ function pullData() {
 function updateBranding() {
     const cfg = state.data && state.data.config;
     if (!cfg) { return; }
+    // 后台与门户共用同一套主题预设、特效与强调色
+    applyTheme(cfg.theme);
     const logo = $('brandLogo');
     if (cfg.community && cfg.community.logo) {
         logo.src = cfg.community.logo;
@@ -189,6 +193,33 @@ function renderSidebar() {
     community.rel = 'noopener';
     community.innerHTML = iconSvg('message', 16) + '<span>Community</span>' + iconSvg('external', 12);
     foot.appendChild(community);
+
+    // 当前版本与可用更新提示（来自 /api/version 的 CDN 加速检查结果）
+    const ver = state.versionInfo;
+    if (ver && ver.current) {
+        const row = el('div', 'side-version');
+        row.appendChild(el('span', 'side-version-label', 'T3 CAD v' + ver.current));
+        if (ver.hasUpdate && ver.latest) {
+            const badge = el('a', 'side-version-badge', 'v' + ver.latest + ' available');
+            badge.href = routeUrl('system', 'version');
+            badge.dataset.route = '';
+            badge.dataset.section = 'system';
+            badge.dataset.panel = 'version';
+            row.appendChild(badge);
+        }
+        foot.appendChild(row);
+    }
+}
+
+// 版本检查：结果由服务端缓存并走 CDN 镜像，失败时静默忽略
+async function loadVersionInfo() {
+    if (state.versionInfo) { return; }
+    try {
+        const res = await fetch('/api/version');
+        if (!res.ok) { return; }
+        state.versionInfo = await res.json();
+        if (state.account) { renderSidebar(); }
+    } catch (err) { /* 离线时保持无版本信息 */ }
 }
 
 function routeUrl(sectionId, panelId) {
@@ -271,6 +302,8 @@ function renderMain() {
     const main = $('adminMain');
     main.innerHTML = '';
     state.panelDirty = false;
+    // 离开 Style 面板时放弃未保存的实时主题预览，恢复为已保存配置
+    if (state.data && state.data.config) { applyTheme(state.data.config.theme); }
     const section = findSection(state.section);
     if (state.panel) {
         if (!renderAdminPanel(state.panel, main, buildCtx())) {
@@ -325,6 +358,10 @@ function buildCtx() {
         toast: toast,
         confirm: confirmDialog,
         request: request,
+        setVersionInfo(info) {
+            state.versionInfo = info;
+            if (state.account) { renderSidebar(); }
+        },
         goList() { return go(state.section, null); },
         goTo(section, panel) { return go(section, panel); },
         applyConfig(cfg) {
@@ -371,6 +408,7 @@ async function initLoginBranding() {
     try {
         const res = await fetch('/api/config');
         const cfg = await res.json();
+        applyTheme(cfg.theme);
         const community = cfg.community || {};
         $('loginCommunity').textContent = community.name || 'T3 CAD';
         const logo = $('loginLogo');
@@ -449,6 +487,7 @@ function enterApp() {
     renderSidebar();
     startEvents();
     renderMain();
+    loadVersionInfo();
 }
 
 // ---- SSE：配置或后台数据被其他标签页/外部修改时实时同步，无需刷新页面 ----
