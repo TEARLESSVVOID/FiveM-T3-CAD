@@ -49,7 +49,19 @@ function readJson(req) {
 
 module.exports = [{
     prefix: PREFIX,
+    // 兜底：任何同步异常或异步拒绝都转成 400，避免请求抛错拖垮进程
     handler(req, res, ctx, pathname) {
+        const fail = function (err) { json(res, 400, { error: String(err && err.message ? err.message : err) }); };
+        try {
+            const out = run(req, res, ctx, pathname);
+            return out && typeof out.then === 'function' ? out.catch(fail) : out;
+        } catch (err) {
+            return fail(err);
+        }
+    }
+}];
+
+function run(req, res, ctx, pathname) {
         const action = pathname.slice(PREFIX.length).replace(/\/+$/, '');
         const method = req.method;
         const db = ctx.db;
@@ -73,12 +85,16 @@ module.exports = [{
         }
         const actor = account.username;
 
-        // 改动底层表后同步内存文档，保证应用与其他管理页看到最新数据
+        // 改动底层表后同步内存文档，保证应用与其他管理页看到最新数据；异常仅记录，不影响响应
         function afterWrite() {
-            try { ctx.admin.reload(); } catch (err) { /* 忽略 */ }
-            try { ctx.civilians.reload(); } catch (err) { /* 忽略 */ }
-            ctx.admin.log(actor, 'database.write', 'Modified the database directly');
-            ctx.broadcastAdminChange();
+            try {
+                ctx.admin.reload();
+                ctx.civilians.reload();
+                ctx.admin.log(actor, 'database.write', 'Modified the database directly');
+                ctx.broadcastAdminChange();
+            } catch (err) {
+                console.error('[T3-Core] database sync failed:', err && err.message ? err.message : err);
+            }
         }
 
         const queryOf = function () {
@@ -170,5 +186,4 @@ module.exports = [{
 
             json(res, 404, { error: 'Unknown database action' });
         });
-    }
-}];
+}

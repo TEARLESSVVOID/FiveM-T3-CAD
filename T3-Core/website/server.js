@@ -626,13 +626,27 @@ const server = http.createServer(function (req, res) {
     // 每请求记录客户端是否支持 gzip，JSON 出口据此决定压缩
     res._gzip = /gzip/.test(String(req.headers['accept-encoding'] || ''));
 
+    // 请求处理异常统一兜底：写回 500，避免未捕获异常导致整个进程退出
+    function failRequest(err) {
+        console.error('[T3-Core] request failed:', err && err.message ? err.message : err);
+        if (res.headersSent) { try { res.end(); } catch (e) { /* 忽略 */ } return; }
+        res.writeHead(500, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ error: 'Internal error' }));
+    }
+
     if (pathname === '/api/events') {
         return sse.handle(req, res, store.get, ctx.publicConfig);
     }
 
     const handler = matchRoute(req.method, pathname);
     if (handler) {
-        return handler(req, res, ctx, pathname);
+        try {
+            const out = handler(req, res, ctx, pathname);
+            if (out && typeof out.then === 'function') { return out.catch(failRequest); }
+            return out;
+        } catch (err) {
+            return failRequest(err);
+        }
     }
 
     serveStatic(pathname, req, res);

@@ -210,23 +210,31 @@ module.exports = function createDatabase(filePath, opts) {
         return { ok: true, changes: changes };
     }
 
-    // 原始 SQL：读取类返回结果集，其余执行并返回影响行数
+    // 原始 SQL：读取类返回结果集，其余执行并返回影响行数；语法错误等以 {error} 返回，不抛出
     function runQuery(sql) {
         const s = stripSql(sql);
         if (!s) { return { error: 'Empty query' }; }
-        if (/^(select|with|pragma|values|explain)/i.test(s)) {
-            const rows = all(s);
-            return { columns: rows.length ? Object.keys(rows[0]) : [], rows: rows, rowCount: rows.length, read: true };
+        try {
+            if (/^(select|with|pragma|values|explain)/i.test(s)) {
+                const rows = all(s);
+                return { columns: rows.length ? Object.keys(rows[0]) : [], rows: rows, rowCount: rows.length, read: true };
+            }
+            exec(s);
+            return { ok: true, read: false };
+        } catch (err) {
+            return { error: String(err && err.message ? err.message : err) };
         }
-        const res = exec(s);
-        return { ok: true, read: false };
     }
 
     function execScript(sql) {
         const s = String(sql || '').trim();
         if (!s) { return { error: 'Empty script' }; }
-        exec(s);
-        return { ok: true };
+        try {
+            exec(s);
+            return { ok: true };
+        } catch (err) {
+            return { error: String(err && err.message ? err.message : err) };
+        }
     }
 
     function createTable(name, sql) {
