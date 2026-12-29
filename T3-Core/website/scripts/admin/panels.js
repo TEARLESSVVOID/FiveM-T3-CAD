@@ -2,7 +2,7 @@
 import { el, btn, input, textarea, select, check, colorField, rangeField, field, readForm, listEditor, playTone, playSample, confirmDialog } from './controls.js';
 import { iconSvg } from './icons.js';
 import { SECTIONS, findSection } from './schema.js';
-import { THEMES, EFFECTS, findTheme, findEffect, applyTheme } from '../themes.js';
+import { applyTheme } from '../themes.js';
 
 function clone(v) { return JSON.parse(JSON.stringify(v)); }
 
@@ -471,11 +471,11 @@ function communityPanel(ctx) {
 }
 
 function stylePanel(ctx) {
-    const theme = Object.assign({ preset: 'ember', effect: 'standard', accent: '#e2a33d', displayFont: 'Barlow Condensed' }, ctx.config.theme || {});
+    const theme = Object.assign({ accent: '#e2a33d', displayFont: 'Barlow Condensed' }, ctx.config.theme || {});
     const geo = ctx.config.geo || {};
     const terms = geo.terms || {};
     const labels = Object.assign({ civilian: 'Civilian', dmv: 'DMV', law: 'Law', police: 'Police', fire: 'Fire', ems: 'EMS', dispatch: 'Dispatch', admin: 'Admin' }, geo.menuLabels || {});
-    const p = frame(ctx, { title: 'Style', desc: 'Theme preset, visual effects, accent color, typography and terminology settings.', icon: 'palette' }, {
+    const p = frame(ctx, { title: 'Style', desc: 'Accent color, typography and terminology settings.', icon: 'palette' }, {
         onSave: async function () {
             const data = readForm(p.body);
             const menuLabels = {};
@@ -484,8 +484,6 @@ function stylePanel(ctx) {
             });
             await saveConfig(ctx, {
                 theme: {
-                    preset: data.theme_preset,
-                    effect: data.theme_effect,
                     accent: data.accent,
                     displayFont: data.displayFont
                 },
@@ -509,76 +507,10 @@ function stylePanel(ctx) {
             });
         }
     });
-    const themeCard = card(cardTitle('Theme'));
-    themeCard.appendChild(hint('Base palette used across the portal, department pages and admin. New presets are registered in scripts/themes.js and styles/themes.css.'));
-    const presetHid = document.createElement('input');
-    presetHid.type = 'hidden';
-    presetHid.dataset.name = 'theme_preset';
-    presetHid.value = findTheme(theme.preset).id;
-    const effectHid = document.createElement('input');
-    effectHid.type = 'hidden';
-    effectHid.dataset.name = 'theme_effect';
-    effectHid.value = findEffect(theme.effect).id;
     const accentControl = colorField('accent', theme.accent);
-    const accentText = accentControl.querySelector('.color-hex');
-    const accentPicker = accentControl.querySelector('.color-swatch');
-
-    // 主题与特效共用卡片网格：色块取自注册表，点击切换选中态并触发实时预览
-    function buildCardGrid(items, currentId, onPick, withSwatch) {
-        const grid = el('div', withSwatch ? 'theme-grid' : 'effect-grid');
-        const cards = [];
-        function select(id) {
-            cards.forEach(function (c) { c.classList.toggle('is-active', c.dataset.value === id); });
-            onPick(id);
-            grid.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-        items.forEach(function (item) {
-            const itemBtn = el('button', 'theme-card');
-            itemBtn.type = 'button';
-            itemBtn.dataset.value = item.id;
-            if (withSwatch) {
-                const sw = el('span', 'theme-swatch');
-                (item.swatch || []).forEach(function (color) {
-                    const seg = el('span');
-                    seg.style.background = color;
-                    sw.appendChild(seg);
-                });
-                itemBtn.appendChild(sw);
-            }
-            const title = el('span', 'theme-card-title');
-            title.appendChild(el('span', null, item.label));
-            const tick = el('span', 'theme-card-check');
-            tick.innerHTML = iconSvg('check', 14);
-            title.appendChild(tick);
-            itemBtn.appendChild(title);
-            itemBtn.appendChild(el('span', 'theme-card-desc', item.desc));
-            if (item.id === currentId) { itemBtn.classList.add('is-active'); }
-            itemBtn.addEventListener('click', function () { select(item.id); });
-            cards.push(itemBtn);
-            grid.appendChild(itemBtn);
-        });
-        return grid;
-    }
-
-    themeCard.appendChild(presetHid);
-    themeCard.appendChild(buildCardGrid(THEMES, findTheme(theme.preset).id, function (id) {
-        const picked = findTheme(id);
-        presetHid.value = picked.id;
-        // 选中预设时同步该主题的默认强调色，之后仍可单独自定义
-        accentText.value = picked.accent;
-        accentPicker.value = picked.accent;
-    }, true));
-
-    const effectCard = card(cardTitle('Visual effects'));
-    effectCard.appendChild(hint('Optional decorative layer rendered on top of the active theme.'));
-    effectCard.appendChild(effectHid);
-    effectCard.appendChild(buildCardGrid(EFFECTS, findEffect(theme.effect).id, function (id) {
-        effectHid.value = id;
-    }, false));
-
-    p.body.appendChild(themeCard);
-    p.body.appendChild(effectCard);
     p.body.appendChild(card(
+        cardTitle('Theme'),
+        hint('Default Ember palette. Additional theme presets and visual effects are planned for a later release.'),
         grid2(
             field('Accent color', accentControl, 'Used for highlights, active dots and primary buttons.'),
             field('Display font', select('displayFont', theme.displayFont, [
@@ -622,10 +554,8 @@ function stylePanel(ctx) {
         document.documentElement.style.setProperty('--admin-preview-accent', accent);
         pv.style.setProperty('--pv-accent', accent);
         word.style.fontFamily = '"' + (data.displayFont === 'IBM Plex Sans' ? 'IBM Plex Sans' : 'Barlow Condensed') + '", "IBM Plex Sans", sans-serif';
-        // 实时预览：未保存的主题预设、特效与强调色立即套用到整个后台
+        // 实时预览：未保存的强调色与字体立即套用到整个后台
         applyTheme({
-            preset: data.theme_preset,
-            effect: data.theme_effect,
             accent: accent,
             displayFont: data.displayFont
         });

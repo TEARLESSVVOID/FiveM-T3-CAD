@@ -32,7 +32,7 @@ export const SECTIONS = [
                 label: 'Community appearance',
                 rows: [
                     { id: 'community', title: 'Community information', desc: 'Community identity, links and voice keyword.', icon: 'building' },
-                    { id: 'style', title: 'Style', desc: 'Theme preset, visual effects, accent color, typography and terminology.', icon: 'palette' },
+                    { id: 'style', title: 'Style', desc: 'Accent color, typography and terminology settings.', icon: 'palette' },
                     { id: 'login', title: 'Custom login screen', desc: 'Custom domain, background, tint and portal copy.', icon: 'log-in' }
                 ]
             },

@@ -1,6 +1,6 @@
 // 部门清单：默认值 + 运行时由 config/website.json 的 departments 覆盖（管理员页面可编辑）
 export const DEPARTMENT_DEFAULTS = [
-    { id: 'civilian', label: 'Civilian', role: 'General public',           color: '#8f9463', visible: true, link: '/dept/civilian' },
+    { id: 'civilian', label: 'Civilian', role: 'General public',           color: '#8f9463', visible: true, link: '/civ' },
     { id: 'police',   label: 'Police',   role: 'Patrol and investigations', color: '#5f7ea8', visible: true, link: '/dept/police' },
     { id: 'fire',     label: 'Fire',     role: 'Suppression and rescue',    color: '#b0603f', visible: true, link: '/dept/fire' },
     { id: 'ems',      label: 'EMS',      role: 'Medical response',          color: '#5f9c82', visible: true, link: '/dept/ems' },
@@ -16,6 +16,7 @@ export function departmentHref(dept) {
     const link = String((dept && dept.link) || '').trim();
     if (link) { return link; }
     if (id === 'admin') { return '/admin'; }
+    if (id === 'civilian') { return '/civ'; }
     return '/dept/' + encodeURIComponent(id);
 }
 

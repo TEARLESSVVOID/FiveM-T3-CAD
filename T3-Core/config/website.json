@@ -27,7 +27,7 @@
             "role": "General public",
             "color": "#8f9463",
             "visible": true,
-            "link": "/dept/civilian",
+            "link": "/civ",
             "agencyId": ""
         },
         {

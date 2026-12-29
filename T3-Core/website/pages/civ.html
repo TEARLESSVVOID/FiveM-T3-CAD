@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Civilian Portal — T3 CAD</title>
+    <link rel="icon" href="/media/images/server-logo.webp" type="image/webp">
+    <link rel="preload" href="/media/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/media/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/media/fonts/plex-sans-500.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/styles/themes.css">
+    <link rel="stylesheet" href="/styles/base.css">
+    <link rel="stylesheet" href="/styles/topbar.css">
+    <link rel="stylesheet" href="/styles/civ.css">
+</head>
+<body class="civ-body">
+    <div class="civ-ambient" aria-hidden="true"></div>
+
+    <header class="topbar civ-topbar">
+        <div class="topbar-left">
+            <a class="brand" href="/">
+                <img class="brand-logo" id="brandLogo" src="/media/images/server-logo.webp" alt="" width="32" height="32">
+                <span class="brand-word" id="brandWord">T3 CAD</span>
+            </a>
+            <span class="civ-topbar-sep" aria-hidden="true"></span>
+            <span class="civ-topbar-page">Civilian Portal</span>
+        </div>
+        <div class="civ-topbar-right">
+            <div class="civ-server-box">
+                <label class="civ-server-label" for="serverSelect">Active server</label>
+                <div class="civ-select-wrap civ-select-wrap-sm">
+                    <select class="civ-select" id="serverSelect" aria-label="Active server"></select>
+                    <span class="civ-select-caret" id="serverCaret"></span>
+                </div>
+            </div>
+            <a class="civ-back" href="/">
+                <span class="civ-back-icon" id="backIcon"></span>
+                All departments
+            </a>
+        </div>
+    </header>
+
+    <main class="civ-main">
+        <section class="civ-hero">
+            <div class="civ-hero-copy">
+                <span class="civ-kicker" id="civKicker">Civilian services</span>
+                <h1 class="civ-title">Civilian Portal</h1>
+                <p class="civ-hero-sub" id="civSub">Create your character, review your records, request DMV services and call emergency services.</p>
+            </div>
+            <div class="civ-hero-tags" id="civHeroTags">
+                <span class="civ-tag"><i></i>Character profiles</span>
+                <span class="civ-tag"><i></i>Records lookup</span>
+                <span class="civ-tag"><i></i>DMV requests</span>
+                <span class="civ-tag"><i></i>Emergency calls</span>
+            </div>
+        </section>
+
+        <section class="civ-workspace" aria-label="Civilian workspace">
+            <div class="civ-toolbar">
+                <div class="civ-citizen-picker">
+                    <label class="civ-overline" for="citizenSelect">Selected citizen</label>
+                    <div class="civ-citizen-row">
+                        <span class="civ-citizen-avatar" id="citizenAvatar" aria-hidden="true"></span>
+                        <div class="civ-select-wrap civ-select-wrap-citizen">
+                            <select class="civ-select" id="citizenSelect" aria-label="Select citizen"></select>
+                            <span class="civ-select-caret" id="citizenCaret"></span>
+                        </div>
+                        <button class="civ-icon-btn" id="refreshBtn" type="button" title="Refresh data" aria-label="Refresh data"></button>
+                    </div>
+                </div>
+                <div class="civ-toolbar-right">
+                    <button class="civ-btn civ-btn-primary" id="newCitizenBtn" type="button">
+                        <span class="civ-btn-icon" id="newCitizenIcon"></span>
+                        New citizen
+                    </button>
+                </div>
+            </div>
+
+            <div class="civ-tabs" role="tablist" aria-label="Civilian sections">
+                <button class="civ-tab is-active" type="button" role="tab" id="tab-character" data-tab="character" aria-selected="true">Character</button>
+                <button class="civ-tab" type="button" role="tab" id="tab-records" data-tab="records" aria-selected="false">Records</button>
+                <button class="civ-tab" type="button" role="tab" id="tab-emergency" data-tab="emergency" aria-selected="false">911</button>
+                <span class="civ-tab-hint" id="tabHint" hidden>Select or create a citizen to unlock Records and 911.</span>
+            </div>
+
+            <div class="civ-panel" id="panel-character" role="tabpanel" aria-labelledby="tab-character"></div>
+            <div class="civ-panel" id="panel-records" role="tabpanel" aria-labelledby="tab-records" hidden></div>
+            <div class="civ-panel" id="panel-emergency" role="tabpanel" aria-labelledby="tab-emergency" hidden></div>
+        </section>
+
+        <footer class="civ-foot">
+            <span id="civFootNote">Civilian data is stored per browser. No account required.</span>
+            <a href="/">Back to community</a>
+        </footer>
+    </main>
+
+    <div class="civ-modal-root" id="modalRoot" hidden></div>
+    <div class="civ-toasts" id="toastRoot" aria-live="polite"></div>
+
+    <script type="module" src="/scripts/civ.js"></script>
+</body>
+</html>

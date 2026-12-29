@@ -26,3 +26,6 @@ desktop.ini
 
 # Assistant local memory
 .workbuddy/
+
+# Civilian portal runtime data
+T3-Core/config/civilian.json

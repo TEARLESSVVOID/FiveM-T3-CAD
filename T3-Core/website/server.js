@@ -49,7 +49,7 @@ const COMMUNITY_DEFAULTS = {
 
 // 门户默认部门：管理员可在 Admin 页面增删改，游戏侧 /dept 同步校验
 const DEPARTMENT_DEFAULTS = [
-    { id: 'civilian', label: 'Civilian', role: 'General public',           color: '#8f9463', visible: true, link: '/dept/civilian' },
+    { id: 'civilian', label: 'Civilian', role: 'General public',           color: '#8f9463', visible: true, link: '/civ' },
     { id: 'police',   label: 'Police',   role: 'Patrol and investigations', color: '#5f7ea8', visible: true, link: '/dept/police' },
     { id: 'fire',     label: 'Fire',     role: 'Suppression and rescue',    color: '#b0603f', visible: true, link: '/dept/fire' },
     { id: 'ems',      label: 'EMS',      role: 'Medical response',          color: '#5f9c82', visible: true, link: '/dept/ems' },
@@ -67,15 +67,11 @@ const THEME_DEFAULTS = {
 };
 
 // 主题预设与特效白名单：与 scripts/themes.js、styles/themes.css 中的 id 一一对应
-const THEME_PRESETS = ['ember', 'midnight', 'emerald', 'crimson', 'violet'];
-const THEME_EFFECTS = ['standard', 'glow', 'aurora'];
+const THEME_PRESETS = ['ember'];
+const THEME_EFFECTS = ['standard'];
 // 各主题预设的默认强调色：未显式设置 accent 时按预设回退
 const THEME_ACCENTS = {
-    ember: '#e2a33d',
-    midnight: '#5b9dff',
-    emerald: '#3ecf8e',
-    crimson: '#e0564f',
-    violet: '#a07bff'
+    ember: '#e2a33d'
 };
 const DISPLAY_FONTS = ['Barlow Condensed', 'IBM Plex Sans'];
 
@@ -263,6 +259,11 @@ const admin = require(path.join(BASE_DIR, 'server', 'admin.js'))(
 // 版本检查器：并发探测 GitHub API 与国内可达 CDN 镜像，结果短时缓存
 const version = require(path.join(BASE_DIR, 'server', 'version.js'))(BASE_DIR);
 
+// 民事门户数据：市民角色与提交记录，独立存放于 config/civilian.json
+const civilians = require(path.join(BASE_DIR, 'server', 'civilian.js'))(
+    path.join(BASE_DIR, '..', 'config', 'civilian.json')
+);
+
 // 管理员会话：内存保存，12 小时过期，通过 HttpOnly Cookie 携带
 const sessions = new Map();
 const SESSION_TTL = 12 * 60 * 60 * 1000;
@@ -324,6 +325,9 @@ function resolveFile(pathname) {
     }
     if (pathname === '/dept' || pathname.startsWith('/dept/')) {
         return path.join(BASE_DIR, 'pages', 'department.html');
+    }
+    if (pathname === '/civ' || pathname === '/civ/' || pathname === '/civilian' || pathname === '/civilian/') {
+        return path.join(BASE_DIR, 'pages', 'civ.html');
     }
     for (const prefix in STATIC_DIRS) {
         if (!pathname.startsWith(prefix)) { continue; }
@@ -411,6 +415,7 @@ const ctx = {
     store,
     sse,
     admin,
+    civilians,
     // 公开配置：社区信息 + 主题 + 部门 + 底栏/循环指示可编辑项
     // 结果缓存：normalize 是纯函数，config 不变时重复计算纯属浪费（SSE 每次连接/广播都会调）
     publicConfig() {

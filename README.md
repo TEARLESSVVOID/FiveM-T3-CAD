@@ -81,11 +81,12 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
 - **Granular admin permissions** — every account can be limited to specific admin sections (Personnel & Access, Customization, Records & Codes, Integrations, System). The sidebar, deep links, API actions and the datasets returned by `/api/admin/data` all respect the allowed sections; roles are starting presets and the owner always keeps full access.
 - **Integrations section** — FiveM integration page with portal endpoint, sync token and one-click token rotation; database sync overview with a safe settings backup export (accounts, hashes and API keys excluded); Discord webhook alerts with a test message button and invite link; Web API docs with permission key management; multi-server registry.
 - **Regional & terminology settings** — Style panel exposes timezone, emergency number, call ID format (`{YEAR2}{MONTH}{DAY}{ID}`), 10-Code/BOLO names, code book, charge, bail and jail time labels plus currency symbol, all persisted to `website.json` and exposed through `/api/config`.
-- **Theme presets & visual effects** — five palettes (Ember, Midnight, Emerald, Crimson, Violet) and three effects (Standard, Glow, Aurora) live in a small registry shared by the portal, department pages and admin. Style panel previews changes live before saving; new palettes or effects are a one-file registration in `scripts/themes.js` plus a matching block in `styles/themes.css` (see [Themes & effects](#themes--effects)).
+- **Default Ember theme, built to extend** — the portal, department pages, civilian portal and admin console share one token-based theme: the default Ember palette (amber on charcoal) with an accent color and display font editable in Admin → Style with live preview before saving. Additional theme presets and visual effects are deliberately reserved for a later release; only `ember` / `standard` ship today, and the registry in `scripts/themes.js` plus `styles/themes.css` is ready for new entries (see [Themes & effects](#themes--effects)).
 - **Version check through CDN mirrors** — System → Version & updates compares the local `fxmanifest.lua` version with GitHub. Because `api.github.com` and `raw.githubusercontent.com` are unreliable from mainland China, the server races GitHub API, jsDelivr (Fastly / Gcore), jsDelivr data API, GitHub Tags, ghproxy.net, gh-proxy.com, ghfast.top and GitHub Raw in parallel, keeps the first valid reply and caches it for 10 minutes. Browsers only call the local `GET /api/version`; the sidebar shows the running version and an update badge when a newer release exists.
 - **Record builder tools** — record template fields support flags (Required, Read-only, Supervisor only, Limited edit, Show in lookup). Templates can be exported as JSON, duplicated, and imported from JSON for sharing between communities.
 - **Bulk data migration** — 10-Codes and Penal Codes import/export JSON and CSV (quoted CSV, common aliases such as `name`, `class`, `bondAmount`, `months`), validated against list limits. Soundboard tones accept custom audio URLs plus button colors, and audit logs support text, user, type and date filters with CSV export.
 - **Department pages** — clicking a centered department card opens its own page at `/dept/<id>` with live on-duty roster, poster and quick links (Admin goes to `/admin`). Every department's destination is editable through the `link` field in Admin → Departments — a site path or an `https://` address.
+- **Civilian portal (`/civ`)** — a login-free portal modelled on Sonoran CAD's civilian page: browser-scoped citizen profiles (photo, identity, description, residence, emergency contact; create / edit / remove), a toolbar with citizen and active-server pickers, a Records tab with driver license and vehicle registration requests, admin-defined custom record templates and a lookup across the citizen's submissions and CAD records, and a 911 tab that files emergency calls to dispatch. License, vehicle and emergency submissions are mirrored into the admin record store and pushed live to connected clients over SSE.
 - **Real-time sync** — browsers subscribe to `GET /api/events` (SSE); the server pushes updates within milliseconds.
 - **State ingestion API** — game resources or automation can `POST /api/state` with the `x-t3-token` header (sync token or a permission key created in the admin console) to update the live player list and server status.
 - **Free and open source** — no license tiers, no metered features and no external services.
@@ -104,7 +105,7 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
     "theme": { "preset": "ember", "effect": "standard", "accent": "#e2a33d", "displayFont": "Barlow Condensed" },
     "updates": { "enabled": true, "repo": "TEARLESSVVOID/FiveM-T3-CAD", "branch": "main" },
     "departments": [
-        { "id": "civilian", "label": "Civilian", "role": "General public", "color": "#8f9463", "visible": true, "link": "/dept/civilian" },
+        { "id": "civilian", "label": "Civilian", "role": "General public", "color": "#8f9463", "visible": true, "link": "/civ" },
         { "id": "admin", "label": "Admin", "role": "Server operations", "color": "#8b929c", "visible": true, "link": "/admin" }
     ],
     "portal": { "joinLabel": "Join Discord", "showRoster": true },
@@ -126,7 +127,7 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
 | `syncToken` | Shared secret required by `POST /api/state` |
 | `community.name` / `community.logo` / `community.id` | Community identity shown in the portal and admin console |
 | `discordUrl` | Target of the portal join button |
-| `theme` | Theme preset (`ember`, `midnight`, `emerald`, `crimson`, `violet`), visual effect (`standard`, `glow`, `aurora`), accent color and display font; editable in Admin → Style with live preview and instant portal sync |
+| `theme` | Accent color and display font, editable in Admin → Style with live preview and instant portal sync. The default `ember` preset and `standard` effect are the only built-in options today; other values are reserved for a later theme release and rejected by the server |
 | `updates` | Version check settings: `enabled` toggle, GitHub `repo` (`owner/name`) and `branch` used to read `T3-Core/fxmanifest.lua`; editable in Admin → Version & updates |
 | `departments` | Carousel cards, `/dept` game values and each card's click destination (`link`); editable in the admin console |
 | `portal` | Portal copy, layout toggles, background image, tint and shade |
@@ -135,6 +136,8 @@ T3-Core is the backbone of the suite. It starts a zero-dependency Node.js HTTP s
 | `community` | Community ID, name, subname, logo, website / Discord links and visibility toggles, voice keyword; editable in Admin → Community information and Community ID |
 
 Admin data (accounts with active / suspended / banned status, permission keys and page permissions, unit assignments, agencies, unit statuses, call layouts, call types, record automations, sounds, soundboard, RapidIQ, 10-codes, penal codes with charge / bond types, record templates, records, addresses, search types, quick links, Discord and role sync, servers, FiveM / database sync / Rich Presence / Inferno settings, AI usage, logs) lives in `config/admin.json` and is managed from the admin console. The first-run account is `admin` / `t3admin` — change it under Personnel & Access → Accounts.
+
+Civilian portal data (citizen characters and their portal submissions) lives in `config/civilian.json`, created automatically on first use and isolated per browser through a locally generated client ID; it is git-ignored so personal data is never committed.
 
 The game-side roster helper in `integrations/roster.lua` reads `departments` and `community.name` from `website.json`, collects online players (`/dept <id>` sets a player's department) and pushes them to `POST /api/state` every 10 seconds.
 
@@ -147,6 +150,12 @@ The game-side roster helper in `integrations/roster.lua` reads `departments` and
 | `POST` | `/api/state` | Replaces the state; requires `x-t3-token` |
 | `GET` | `/api/config` | Public community configuration (community, theme, departments, portal, geo, updates) |
 | `GET` | `/api/version` | Version check result (installed version, latest version, update flag, mirror used, release notes); served from cache, `?refresh=1` forces a re-check, proxied through CDN mirrors by the server |
+| `GET` | `/civ` | Civilian portal page (`/civilian` is served the same page) |
+| `GET` | `/api/civilian/data` | Civilian bootstrap payload: citizens, submissions, enabled servers, DMV / report templates, limits and emergency number; requires an `X-Civ-Client` header (`civ_` + 20–40 hex characters) |
+| `POST` | `/api/civilian/character/save` · `/character/remove` | Create or update a citizen profile (photo resized in-browser, stored as a data URL) or remove it together with its submissions |
+| `POST` | `/api/civilian/records/lookup` | Search the citizen's submissions and admin / CAD records by name, plate or keyword |
+| `POST` | `/api/civilian/report` | Submit a driver license, vehicle registration or custom record-template report; license and vehicle requests are also appended to the admin records |
+| `POST` | `/api/civilian/emergency` | Submit a 911 / emergency call; also appended to the admin emergency calls and broadcast over SSE |
 | `GET` | `/admin` | Admin console (session cookie after sign-in) |
 | `POST` | `/api/admin/login` | Sign in with a community account; sets an HttpOnly session cookie |
 | `GET` | `/api/admin/data` | Editable configuration and admin datasets filtered to the account's allowed sections |
@@ -178,15 +187,19 @@ curl -X POST http://127.0.0.1:3000/api/state \
 
 ### Themes & effects
 
-All colors are CSS variables in `styles/themes.css`; `html[data-theme="ember"]` defines the base tokens (`--bg`, `--surface`, `--surface-2`, `--hairline`, `--hairline-strong`, `--text-1`, `--text-2`, `--text-3`, `--accent`, `--accent-rgb`, `--on-accent`). Each preset is one selector block, each effect is one `html[data-effect="…"]` block, and `scripts/themes.js` holds the `THEMES` / `EFFECTS` registry used by the Style picker, the portal, department pages and admin.
+The site currently ships a single look — the default **Ember** palette (`html[data-theme="ember"]`) with the **standard** effect. Admin → Style therefore exposes only accent color and display font; multi-theme presets and visual effects are planned as a final phase and are not selectable yet. The token architecture is already in place for them:
 
-Adding a preset:
+- All colors are CSS variables defined in `styles/themes.css` (`--bg`, `--surface`, `--surface-2`, `--hairline`, `--hairline-strong`, `--text-1`, `--text-2`, `--text-3`, `--accent`, `--accent-rgb`, `--on-accent`); every page (portal, department pages, civilian portal and admin) reads these tokens.
+- `scripts/themes.js` holds the `THEMES` / `EFFECTS` registries, `DEFAULT_THEME` and `applyTheme()`, which sets `data-theme` / `data-effect` and applies the accent color and display font on `:root`.
+- `website/server.js` validates theme saves against `THEME_PRESETS` (`ember`), `THEME_EFFECTS` (`standard`), `THEME_ACCENTS` and `DISPLAY_FONTS`; unknown values fall back to defaults.
+
+Adding a preset later:
 
 1. Append `{ id: 'ocean', label: 'Ocean', desc: '…', accent: '#38bdf8', swatch: ['#081018', '#12202e', '#38bdf8'] }` to `THEMES` in `scripts/themes.js`.
-2. Copy the `html[data-theme="violet"] { … }` block in `styles/themes.css` to `html[data-theme="ocean"] { … }` with the new colors.
-3. Add `'ocean'` to `THEME_PRESETS` and `THEME_ACCENTS` in `website/server.js` so saves from the admin console are accepted.
+2. Add an `html[data-theme="ocean"] { … }` block in `styles/themes.css` with the new tokens.
+3. Append `'ocean'` to `THEME_PRESETS` and `THEME_ACCENTS` in `website/server.js` so saves from the admin console are accepted, then expose the picker in the Style panel.
 
-Adding an effect: register it in `EFFECTS` in `scripts/themes.js`, add `html[data-effect="…"]` rules in `styles/themes.css` (the `glow` and `aurora` blocks are good templates, including their `prefers-reduced-motion` fallbacks) and append the id to `THEME_EFFECTS` in `website/server.js`.
+An effect follows the same pattern: register it in `EFFECTS` in `scripts/themes.js`, add `html[data-effect="…"]` rules in `styles/themes.css` (with `prefers-reduced-motion` fallbacks) and append the id to `THEME_EFFECTS` in `website/server.js`.
 
 ### Structure
 
@@ -195,15 +208,16 @@ T3-Core/
 ├── fxmanifest.lua          # node_version '22' + website/server.js
 ├── config/
 │   ├── website.json        # Host, port, sync token, community, theme, departments, portal
-│   └── admin.json          # Accounts, keys, codes, records, logs (managed in /admin)
+│   ├── admin.json          # Accounts, keys, codes, records, logs (managed in /admin)
+│   └── civilian.json       # Runtime civilian portal data (created on first use, git-ignored)
 ├── integrations/           # roster.lua pushes online players to /api/state
 └── website/
     ├── server.js           # HTTP server, static routing, API scanning
-    ├── server/             # sse.js, state.js, admin.js, version.js (CDN version check)
-    ├── api/                # Auto-registered route modules (config, state, admin, version)
-    ├── pages/              # index.html, department.html, admin.html
-    ├── styles/             # themes.css (tokens / presets / effects), base.css, topbar.css, portal.css, department.css, admin.css
-    ├── scripts/            # shared portal modules (incl. themes.js registry) + scripts/admin/ console modules
+    ├── server/             # sse.js, state.js, admin.js, civilian.js (CIV store), version.js (CDN version check)
+    ├── api/                # Auto-registered route modules (config, state, admin, version, civilian)
+    ├── pages/              # index.html, department.html, admin.html, civ.html
+    ├── styles/             # themes.css (tokens), base.css, topbar.css, portal.css, department.css, admin.css, civ.css
+    ├── scripts/            # shared portal modules (themes.js, civ.js, …) + scripts/admin/ console modules
     └── media/
         ├── images/
         ├── videos/
@@ -316,7 +330,7 @@ T3 CAD is still being built. Planned work includes:
 - [ ] Build `T3-Core/integrations` modules for idcard, tablet and notices
 - [ ] Connect T3-idcard status messages to T3-Notice
 - [x] Add department pages at `/dept/<id>` reachable from the portal carousel
-- [ ] Expand portal pages beyond the community landing page and department pages
+- [x] Expand portal pages beyond the community landing page and department pages (civilian portal at `/civ`)
 - [x] Add authentication for the web portal (`/admin` accounts, sessions and permission keys)
 - [ ] Connect CAD dispatch screens to the admin-managed call types, statuses and record templates
 

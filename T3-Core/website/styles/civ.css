@@ -1,0 +1,1663 @@
+/* ============================================================
+   民事门户（Civilian Portal）
+   - 沿用全局令牌（styles/themes.css）：炭黑底 + 琥珀强调色
+   - 版式：顶部栏 / 标题区 / 市民工作台（角色 · 记录 · 911）/ 页脚
+   ============================================================ */
+
+.civ-body {
+    min-height: 100vh;
+    background-color: var(--bg);
+    background-image:
+        linear-gradient(rgba(16, 17, 20, 0.86), rgba(16, 17, 20, 0.94)),
+        url("/media/images/portal-bg.webp");
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+    position: relative;
+}
+
+.civ-ambient {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background:
+        radial-gradient(620px 360px at 82% -6%, rgba(var(--accent-rgb), 0.13), transparent 70%),
+        radial-gradient(520px 360px at 6% 108%, rgba(var(--accent-rgb), 0.06), transparent 70%);
+}
+
+/* ---------- 顶部栏 ---------- */
+.civ-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    height: 58px;
+    padding: 0 32px;
+    background: rgba(14, 15, 18, 0.86);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--hairline);
+}
+
+.civ-topbar-sep {
+    width: 1px;
+    height: 18px;
+    background: var(--hairline-strong);
+}
+
+.civ-topbar-page {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text-2);
+}
+
+.civ-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+}
+
+.civ-server-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.civ-server-label {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    white-space: nowrap;
+}
+
+.civ-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 0.16s var(--ease);
+}
+
+.civ-back:hover {
+    color: var(--accent);
+}
+
+.civ-back-icon {
+    display: inline-flex;
+}
+
+/* ---------- 通用控件 ---------- */
+.civ-select-wrap {
+    position: relative;
+    display: inline-flex;
+    width: 100%;
+}
+
+.civ-select {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    height: 42px;
+    padding: 0 36px 0 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    color: var(--text-1);
+    font-family: var(--font-ui);
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 0.16s var(--ease), box-shadow 0.16s var(--ease), background 0.16s var(--ease);
+    text-overflow: ellipsis;
+}
+
+.civ-select:hover {
+    border-color: var(--hairline-strong);
+}
+
+.civ-select:focus {
+    outline: none;
+    border-color: rgba(var(--accent-rgb), 0.6);
+    box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.12);
+}
+
+.civ-select:disabled {
+    color: var(--text-3);
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
+.civ-select-caret {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border-right: 1.6px solid var(--text-3);
+    border-bottom: 1.6px solid var(--text-3);
+    transform: translateY(-72%) rotate(45deg);
+    pointer-events: none;
+}
+
+.civ-select-wrap-sm {
+    width: auto;
+    min-width: 148px;
+}
+
+.civ-select-wrap-sm .civ-select {
+    height: 34px;
+    padding: 0 32px 0 12px;
+    font-size: 12.5px;
+    border-radius: 8px;
+    background: rgba(28, 31, 36, 0.72);
+}
+
+.civ-select-wrap-sm .civ-select-caret {
+    right: 12px;
+}
+
+.civ-select-wrap-citizen {
+    min-width: 250px;
+}
+
+.civ-icon-btn {
+    width: 42px;
+    height: 42px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--text-2);
+    cursor: pointer;
+    transition: color 0.16s var(--ease), border-color 0.16s var(--ease), background 0.16s var(--ease);
+}
+
+.civ-icon-btn:hover {
+    color: var(--text-1);
+    border-color: var(--hairline-strong);
+    background: #23262d;
+}
+
+.civ-icon-btn:disabled {
+    opacity: 0.55;
+    cursor: wait;
+}
+
+.civ-icon-btn:focus-visible,
+.civ-btn:focus-visible,
+.civ-tab:focus-visible,
+.civ-service:focus-visible,
+.civ-result:focus-visible,
+.civ-modal-close:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.civ-icon-btn.is-spinning svg {
+    animation: civ-spin 0.8s linear infinite;
+}
+
+.civ-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 18px;
+    border: 1px solid var(--hairline-strong);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-1);
+    font-family: var(--font-ui);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.16s var(--ease), border-color 0.16s var(--ease), color 0.16s var(--ease), filter 0.16s var(--ease), transform 0.16s var(--ease);
+}
+
+.civ-btn:hover {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.24);
+}
+
+.civ-btn:active {
+    transform: translateY(1px);
+}
+
+.civ-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.civ-btn-primary {
+    background: var(--accent);
+    border-color: transparent;
+    color: var(--on-accent);
+    font-weight: 600;
+}
+
+.civ-btn-primary:hover {
+    background: var(--accent);
+    border-color: transparent;
+    filter: brightness(1.08);
+}
+
+.civ-btn-danger {
+    background: #d4574c;
+    border-color: transparent;
+    color: #1c0a08;
+    font-weight: 600;
+}
+
+.civ-btn-danger:hover {
+    background: #d4574c;
+    border-color: transparent;
+    filter: brightness(1.08);
+}
+
+.civ-btn-ghost-danger {
+    border-color: rgba(212, 87, 76, 0.4);
+    color: #e58d84;
+}
+
+.civ-btn-ghost-danger:hover {
+    background: rgba(212, 87, 76, 0.12);
+    border-color: rgba(212, 87, 76, 0.65);
+}
+
+.civ-btn-sm {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 12px;
+    border-radius: 8px;
+}
+
+.civ-btn-icon {
+    display: inline-flex;
+    align-items: center;
+}
+
+/* ---------- 页面骨架 ---------- */
+.civ-main {
+    position: relative;
+    z-index: 1;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 38px 32px 64px;
+}
+
+.civ-hero {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 32px;
+    margin-bottom: 26px;
+}
+
+.civ-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+
+.civ-kicker::before {
+    content: "";
+    width: 18px;
+    height: 1px;
+    background: rgba(var(--accent-rgb), 0.65);
+}
+
+.civ-title {
+    margin: 10px 0 12px;
+    font-family: var(--font-display);
+    font-size: clamp(42px, 5.6vw, 64px);
+    font-weight: 600;
+    line-height: 0.94;
+    letter-spacing: 0.012em;
+    color: var(--text-1);
+}
+
+.civ-hero-sub {
+    margin: 0;
+    max-width: 560px;
+    color: var(--text-2);
+    font-size: 14.5px;
+    line-height: 1.6;
+}
+
+.civ-hero-tags {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 7px;
+    padding-bottom: 6px;
+}
+
+.civ-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 11px;
+    border: 1px solid var(--hairline);
+    border-radius: 999px;
+    background: rgba(22, 24, 28, 0.6);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    white-space: nowrap;
+}
+
+.civ-tag i {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+}
+
+/* ---------- 工作台 ---------- */
+.civ-workspace {
+    position: relative;
+    border: 1px solid var(--hairline);
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(23, 25, 30, 0.94), rgba(17, 19, 23, 0.96));
+    box-shadow: 0 34px 90px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+    overflow: hidden;
+}
+
+.civ-toolbar {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 22px 26px 18px;
+    flex-wrap: wrap;
+}
+
+.civ-overline {
+    display: block;
+    margin-bottom: 8px;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text-3);
+}
+
+.civ-citizen-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.civ-citizen-avatar {
+    width: 42px;
+    height: 42px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--hairline-strong);
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--text-3);
+    overflow: hidden;
+}
+
+.civ-citizen-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.civ-toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.civ-tabs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 26px;
+    border-bottom: 1px solid var(--hairline);
+    flex-wrap: wrap;
+}
+
+.civ-tab {
+    position: relative;
+    height: 46px;
+    padding: 0 14px;
+    border: none;
+    background: none;
+    color: var(--text-3);
+    font-family: var(--font-ui);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: color 0.16s var(--ease);
+}
+
+.civ-tab::after {
+    content: "";
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: -1px;
+    height: 2px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 0.2s var(--ease);
+}
+
+.civ-tab:hover {
+    color: var(--text-1);
+}
+
+.civ-tab.is-active {
+    color: var(--text-1);
+}
+
+.civ-tab.is-active::after {
+    transform: scaleX(1);
+}
+
+.civ-tab:disabled {
+    color: rgba(107, 113, 124, 0.5);
+    cursor: not-allowed;
+}
+
+.civ-tab:disabled::after {
+    display: none;
+}
+
+.civ-tab-hint {
+    margin-left: auto;
+    padding-left: 12px;
+    font-size: 12px;
+    color: var(--text-3);
+}
+
+.civ-panel {
+    padding: 26px;
+    min-height: 380px;
+}
+
+/* ---------- 角色页 ---------- */
+.civ-profile {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.civ-profile-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--hairline);
+}
+
+.civ-portrait {
+    width: 132px;
+    height: 158px;
+    flex: none;
+    margin: 0;
+    border: 1px solid var(--hairline-strong);
+    border-radius: 14px;
+    background: linear-gradient(160deg, #22252b, #191b20);
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    color: var(--text-3);
+}
+
+.civ-portrait img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.civ-portrait-fallback {
+    width: 62px;
+    height: 62px;
+    opacity: 0.55;
+}
+
+.civ-profile-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.civ-profile-main .civ-kicker {
+    margin-bottom: 7px;
+}
+
+.civ-name {
+    margin: 0 0 12px;
+    font-family: var(--font-display);
+    font-size: 38px;
+    font-weight: 600;
+    line-height: 1.02;
+    letter-spacing: 0.02em;
+    color: var(--text-1);
+    overflow-wrap: anywhere;
+}
+
+.civ-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 18px;
+}
+
+.civ-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 9px;
+    border: 1px solid var(--hairline);
+    border-radius: 6px;
+    background: var(--surface-2);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-2);
+}
+
+.civ-badge-accent {
+    border-color: rgba(var(--accent-rgb), 0.35);
+    background: rgba(var(--accent-rgb), 0.08);
+    color: var(--accent);
+}
+
+.civ-profile-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.civ-section-label {
+    margin: 24px 0 12px;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text-3);
+}
+
+.civ-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--hairline);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.civ-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    padding: 13px 15px;
+    background: var(--surface);
+}
+
+.civ-detail span {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.civ-detail strong {
+    font-family: var(--font-ui);
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--text-1);
+    overflow-wrap: anywhere;
+}
+
+.civ-detail strong.is-empty {
+    color: var(--text-3);
+    font-weight: 400;
+}
+
+/* ---------- 空状态 ---------- */
+.civ-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 48px 20px 52px;
+}
+
+.civ-empty-icon {
+    width: 68px;
+    height: 68px;
+    display: grid;
+    place-items: center;
+    margin-bottom: 18px;
+    border: 1px solid var(--hairline);
+    border-radius: 16px;
+    background: var(--surface-2);
+    color: var(--accent);
+}
+
+.civ-empty h2 {
+    margin: 0 0 8px;
+    font-family: var(--font-display);
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text-1);
+}
+
+.civ-empty p {
+    margin: 0 auto 22px;
+    max-width: 430px;
+    color: var(--text-2);
+    font-size: 13.5px;
+    line-height: 1.6;
+}
+
+/* ---------- 记录 / 服务 ---------- */
+.civ-section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 14px;
+}
+
+.civ-section-head h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 23px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text-1);
+}
+
+.civ-section-head p {
+    margin: 0;
+    color: var(--text-3);
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: right;
+}
+
+.civ-service-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+    gap: 12px;
+    margin-bottom: 30px;
+}
+
+.civ-service {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 16px;
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    background: var(--surface);
+    color: inherit;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.18s var(--ease), border-color 0.18s var(--ease), background 0.18s var(--ease);
+}
+
+.civ-service:hover {
+    transform: translateY(-2px);
+    border-color: rgba(var(--accent-rgb), 0.45);
+    background: var(--surface-2);
+}
+
+.civ-service-icon {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 9px;
+    background: rgba(var(--accent-rgb), 0.1);
+    color: var(--accent);
+}
+
+.civ-service-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-1);
+}
+
+.civ-service-desc {
+    font-size: 12px;
+    color: var(--text-3);
+    line-height: 1.45;
+}
+
+.civ-service-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: auto;
+    padding-top: 4px;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+
+.civ-lookup-form {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.civ-search {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+}
+
+.civ-search-icon {
+    position: absolute;
+    left: 13px;
+    display: inline-flex;
+    color: var(--text-3);
+    pointer-events: none;
+}
+
+.civ-search input {
+    width: 100%;
+    height: 42px;
+    padding: 0 14px 0 40px;
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text-1);
+    font-family: var(--font-ui);
+    font-size: 13.5px;
+    transition: border-color 0.16s var(--ease), box-shadow 0.16s var(--ease);
+}
+
+.civ-search input::placeholder {
+    color: var(--text-3);
+}
+
+.civ-search input:focus {
+    outline: none;
+    border-color: rgba(var(--accent-rgb), 0.6);
+    box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.12);
+}
+
+.civ-results {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.civ-result {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 13px 15px;
+    border: 1px solid var(--hairline);
+    border-radius: 11px;
+    background: var(--surface);
+    color: inherit;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+}
+
+.civ-result:hover {
+    border-color: var(--hairline-strong);
+    background: var(--surface-2);
+}
+
+.civ-result-icon {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--hairline);
+    border-radius: 9px;
+    background: var(--surface-2);
+    color: var(--text-2);
+}
+
+.civ-result-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.civ-result-top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.civ-result-label {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+
+.civ-result-status {
+    padding: 2px 6px;
+    border: 1px solid var(--hairline);
+    border-radius: 5px;
+    background: var(--surface-2);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-2);
+}
+
+.civ-result-title {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--text-1);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.civ-result-sub {
+    font-size: 12px;
+    color: var(--text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.civ-result-date {
+    flex: none;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--text-3);
+}
+
+.civ-results-note {
+    padding: 26px 20px;
+    border: 1px dashed var(--hairline-strong);
+    border-radius: 12px;
+    background: rgba(22, 24, 28, 0.4);
+    color: var(--text-3);
+    font-size: 13px;
+    line-height: 1.6;
+    text-align: center;
+}
+
+/* ---------- 911 ---------- */
+.civ-emergency-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.civ-card {
+    padding: 22px;
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    background: var(--surface);
+}
+
+.civ-emergency-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.civ-emergency-badge {
+    width: 46px;
+    height: 46px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(212, 87, 76, 0.4);
+    border-radius: 12px;
+    background: rgba(212, 87, 76, 0.14);
+    color: #ea8479;
+    font-family: var(--font-display);
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.civ-emergency-head h2 {
+    margin: 0 0 4px;
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text-1);
+}
+
+.civ-emergency-head p {
+    margin: 0;
+    color: var(--text-3);
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+
+.civ-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.civ-form-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 14px;
+}
+
+.civ-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.civ-field.is-full {
+    grid-column: 1 / -1;
+}
+
+.civ-field > label,
+.civ-field-label {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-3);
+}
+
+.civ-field input:not([type="checkbox"]),
+.civ-field textarea,
+.civ-field select {
+    width: 100%;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--hairline);
+    border-radius: 9px;
+    background: var(--surface-2);
+    color: var(--text-1);
+    font-family: var(--font-ui);
+    font-size: 13.5px;
+    transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+
+.civ-field textarea {
+    height: auto;
+    min-height: 96px;
+    padding: 10px 12px;
+    line-height: 1.5;
+    resize: vertical;
+}
+
+.civ-field input:not([type="checkbox"])::placeholder,
+.civ-field textarea::placeholder {
+    color: var(--text-3);
+}
+
+.civ-field input:not([type="checkbox"]):focus,
+.civ-field textarea:focus,
+.civ-field select:focus {
+    outline: none;
+    border-color: rgba(var(--accent-rgb), 0.6);
+    box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.12);
+}
+
+.civ-field input[readonly] {
+    background: rgba(255, 255, 255, 0.02);
+    color: var(--text-2);
+}
+
+.civ-char-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.civ-photo-fallback {
+    display: inline-flex;
+    color: var(--text-3);
+    opacity: 0.7;
+}
+
+.civ-modal-foot-split {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.civ-field .civ-select-wrap {
+    width: 100%;
+}
+
+.civ-field .civ-select-wrap .civ-select {
+    height: 40px;
+    border-radius: 9px;
+    font-weight: 400;
+}
+
+.civ-form-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+}
+
+.civ-hint {
+    flex: 1;
+    min-width: 180px;
+    color: var(--text-3);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.civ-call-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.civ-call-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--hairline);
+}
+
+.civ-call-item:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.civ-call-item:first-child {
+    padding-top: 0;
+}
+
+.civ-call-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-1);
+}
+
+.civ-call-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-3);
+}
+
+.civ-call-meta .is-status {
+    color: var(--accent);
+}
+
+.civ-card-note {
+    margin: 14px 0 0;
+    padding-top: 14px;
+    border-top: 1px solid var(--hairline);
+    color: var(--text-3);
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+/* ---------- 页脚 ---------- */
+.civ-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 22px;
+    color: var(--text-3);
+    font-size: 12px;
+}
+
+.civ-foot a {
+    color: var(--text-2);
+    text-decoration: none;
+    transition: color 0.15s var(--ease);
+}
+
+.civ-foot a:hover {
+    color: var(--accent);
+}
+
+/* ---------- 弹层 ---------- */
+.civ-modal-root {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(6, 7, 9, 0.72);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    overflow-y: auto;
+}
+
+.civ-modal {
+    width: min(760px, 100%);
+    max-height: calc(100vh - 48px);
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--hairline-strong);
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: 0 44px 110px rgba(0, 0, 0, 0.58);
+    animation: civ-modal-in 0.22s var(--ease);
+}
+
+.civ-modal-sm {
+    width: min(450px, 100%);
+}
+
+.civ-modal-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px 22px 16px;
+    border-bottom: 1px solid var(--hairline);
+}
+
+.civ-modal-head h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 27px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text-1);
+}
+
+.civ-modal-head p {
+    margin: 4px 0 0;
+    color: var(--text-3);
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+
+.civ-modal-close {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-3);
+    cursor: pointer;
+    transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.civ-modal-close:hover {
+    background: var(--surface-2);
+    color: var(--text-1);
+}
+
+.civ-modal-body {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 20px 22px;
+    overflow-y: auto;
+}
+
+.civ-modal-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 22px 20px;
+    border-top: 1px solid var(--hairline);
+    background: rgba(16, 17, 20, 0.35);
+    border-radius: 0 0 16px 16px;
+    flex-wrap: wrap;
+}
+
+.civ-modal-foot-right {
+    display: flex;
+    gap: 10px;
+    margin-left: auto;
+}
+
+.civ-form-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.civ-form-section-title {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text-3);
+}
+
+.civ-photo-row {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.civ-photo-preview {
+    width: 96px;
+    height: 116px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--hairline-strong);
+    border-radius: 12px;
+    background: linear-gradient(160deg, #22252b, #191b20);
+    color: var(--text-3);
+    overflow: hidden;
+}
+
+.civ-photo-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.civ-photo-info {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.civ-photo-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.civ-photo-info p {
+    margin: 0;
+    color: var(--text-3);
+    font-size: 11.5px;
+    line-height: 1.5;
+}
+
+.civ-check-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--hairline);
+    border-radius: 9px;
+    background: var(--surface-2);
+    font-size: 13px;
+    color: var(--text-1);
+    cursor: pointer;
+}
+
+.civ-check-row input {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--accent);
+    margin: 0;
+}
+
+.civ-record-summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 11px 13px;
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-size: 12.5px;
+}
+
+.civ-record-summary strong {
+    color: var(--text-1);
+    font-weight: 500;
+}
+
+.civ-record-summary .mono-sep {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--text-3);
+}
+
+.civ-detail-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    background: var(--hairline);
+    overflow: hidden;
+}
+
+.civ-detail-list .civ-detail {
+    background: var(--surface-2);
+    padding: 12px 14px;
+}
+
+.civ-detail-list .civ-detail.is-full {
+    grid-column: 1 / -1;
+}
+
+.civ-modal-text {
+    margin: 0;
+    color: var(--text-2);
+    font-size: 13.5px;
+    line-height: 1.6;
+}
+
+/* ---------- 轻提示 ---------- */
+.civ-toasts {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    pointer-events: none;
+}
+
+.civ-toast {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    max-width: 360px;
+    padding: 11px 15px;
+    border: 1px solid var(--hairline-strong);
+    border-radius: 10px;
+    background: #1e2127;
+    color: var(--text-1);
+    font-size: 13px;
+    line-height: 1.4;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
+    animation: civ-toast-in 0.22s var(--ease);
+}
+
+.civ-toast-icon {
+    display: inline-flex;
+    flex: none;
+    color: var(--accent);
+}
+
+.civ-toast.is-error {
+    border-color: rgba(212, 87, 76, 0.55);
+    color: #f2aaa2;
+}
+
+.civ-toast.is-error .civ-toast-icon {
+    color: #ea8479;
+}
+
+/* ---------- 动画 ---------- */
+@keyframes civ-spin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes civ-modal-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.985); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes civ-toast-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 1024px) {
+    .civ-hero {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+    }
+
+    .civ-hero-tags {
+        justify-content: flex-start;
+    }
+
+    .civ-detail-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .civ-emergency-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 760px) {
+    .civ-topbar {
+        padding: 0 16px;
+    }
+
+    .civ-topbar-left {
+        min-width: 0;
+        gap: 8px;
+    }
+
+    .civ-topbar-left .brand-word {
+        white-space: nowrap;
+        font-size: 15px;
+    }
+
+    .civ-topbar-page,
+    .civ-topbar-sep,
+    .civ-server-label {
+        display: none;
+    }
+
+    .civ-topbar-right {
+        gap: 12px;
+        flex-shrink: 0;
+    }
+
+    .civ-back {
+        gap: 0;
+        font-size: 0;
+    }
+
+    .civ-select-wrap-sm {
+        min-width: 112px;
+    }
+
+    .civ-main {
+        padding: 26px 16px 48px;
+    }
+
+    .civ-hero {
+        margin-bottom: 20px;
+    }
+
+    .civ-hero-tags {
+        display: none;
+    }
+
+    .civ-toolbar {
+        padding: 18px 18px 16px;
+        align-items: stretch;
+    }
+
+    .civ-citizen-picker {
+        width: 100%;
+    }
+
+    .civ-select-wrap-citizen {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .civ-toolbar-right {
+        width: 100%;
+    }
+
+    .civ-toolbar-right .civ-btn {
+        width: 100%;
+    }
+
+    .civ-tabs {
+        padding: 0 12px;
+    }
+
+    .civ-tab-hint {
+        margin-left: 0;
+        width: 100%;
+        padding: 0 2px 10px;
+    }
+
+    .civ-panel {
+        padding: 18px;
+        min-height: 320px;
+    }
+
+    .civ-profile-head {
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .civ-portrait {
+        width: 104px;
+        height: 124px;
+    }
+
+    .civ-name {
+        font-size: 31px;
+    }
+
+    .civ-detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .civ-section-head {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+    }
+
+    .civ-section-head p {
+        text-align: left;
+    }
+
+    .civ-lookup-form {
+        flex-direction: column;
+    }
+
+    .civ-result {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .civ-result-date {
+        width: 100%;
+        padding-left: 48px;
+    }
+
+    .civ-form-grid,
+    .civ-form-grid-3 {
+        grid-template-columns: 1fr;
+    }
+
+    .civ-card {
+        padding: 18px;
+    }
+
+    .civ-detail-list {
+        grid-template-columns: 1fr;
+    }
+
+    .civ-foot {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+
+    .civ-modal-root {
+        padding: 10px;
+        align-items: flex-end;
+    }
+
+    .civ-modal {
+        width: 100%;
+        max-height: calc(100vh - 20px);
+    }
+
+    .civ-modal-head,
+    .civ-modal-body,
+    .civ-modal-foot {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    .civ-photo-row {
+        align-items: flex-start;
+    }
+}

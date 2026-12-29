@@ -1077,6 +1077,31 @@ module.exports = function createAdmin(filePath, onExternalChange) {
         return { value: cleaned };
     }
 
+    // 民事门户提交的公开记录写入：按集合清洗后插入队首，受社区记录总量上限约束
+    function appendRecord(kind, record, actor) {
+        const d = ensure();
+        if (RECORD_KEYS.indexOf(kind) < 0) { return { error: 'Unknown record type' }; }
+        if (!d.records || typeof d.records !== 'object') { d.records = defaultRecords(); }
+        const max = d.limits && d.limits.maxRecords ? d.limits.maxRecords : 0;
+        if (max > 0) {
+            const total = RECORD_KEYS.reduce(function (sum, key) {
+                return sum + (Array.isArray(d.records[key]) ? d.records[key].length : 0);
+            }, 0);
+            if (total >= max) { return { error: 'Record limit reached (' + max + ')' }; }
+        }
+        const wrap = {};
+        wrap[kind] = [record || {}];
+        const cleaned = CLEANERS.records(wrap)[kind][0];
+        if (!cleaned) { return { error: 'Invalid record' }; }
+        if (!cleaned.id) { cleaned.id = uid('rec'); }
+        const arr = Array.isArray(d.records[kind]) ? d.records[kind] : (d.records[kind] = []);
+        arr.unshift(cleaned);
+        if (arr.length > 500) { arr.length = 500; }
+        addLog(actor || 'civilian', 'record.create', 'Created ' + kind + ' record');
+        persist();
+        return { record: cleaned };
+    }
+
     function clearLogs(actor) {
         const d = ensure();
         d.logs = [{
@@ -1176,6 +1201,7 @@ module.exports = function createAdmin(filePath, onExternalChange) {
         deleteKey: deleteKey,
         verifyKey: verifyKey,
         saveCollection: saveCollection,
+        appendRecord: appendRecord,
         clearLogs: clearLogs,
         wipe: wipe,
         reindex: reindex,
