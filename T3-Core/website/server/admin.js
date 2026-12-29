@@ -860,33 +860,36 @@ const CLEANERS = {
 
 const COLLECTIONS = Object.keys(CLEANERS);
 
-module.exports = function createAdmin(filePath, onExternalChange) {
+module.exports = function createAdmin(filePath, onExternalChange, db) {
     let data = null;
-    // 磁盘基线：persist 与外部编辑都用它判定文件是否真的变了
+    // 磁盘基线：仅在不使用 SQLite 的回退模式下用于判定文件是否变化
     let diskBaseline = null;
 
     function persist() {
+        // 重要数据统一落库到 SQLite；无可用引擎时回退写 admin.json
+        if (db && db.available) { db.writeAdmin(data); return; }
         diskBaseline = JSON.stringify(data, null, 4) + '\n';
         fs.writeFileSync(filePath, diskBaseline);
     }
 
-    // 外部直接编辑 admin.json 的热重载：重载后广播信号，管理页实时跟随
-    // （没有这一步，运行中的服务会用内存缓存覆盖外部修改）
-    fs.watchFile(filePath, { interval: 300 }, function () {
-        if (!data) { return; }
-        let raw;
-        try { raw = fs.readFileSync(filePath, 'utf8'); } catch (err) { return; }
-        if (raw === diskBaseline) { return; }
-        let parsed;
-        try { parsed = JSON.parse(raw); } catch (err) { return; /* 编辑器写入中间态，等下次轮询 */ }
-        if (!parsed || typeof parsed !== 'object') { return; }
-        data = null;
-        ensure();
-        if (typeof onExternalChange === 'function') { onExternalChange(); }
-    });
+    // 回退模式（无 SQLite）下仍支持直接编辑 admin.json 热重载
+    if (!(db && db.available)) {
+        fs.watchFile(filePath, { interval: 300 }, function () {
+            if (!data) { return; }
+            let raw;
+            try { raw = fs.readFileSync(filePath, 'utf8'); } catch (err) { return; }
+            if (raw === diskBaseline) { return; }
+            let parsed;
+            try { parsed = JSON.parse(raw); } catch (err) { return; /* 编辑器写入中间态，等下次轮询 */ }
+            if (!parsed || typeof parsed !== 'object') { return; }
+            data = null;
+            ensure();
+            if (typeof onExternalChange === 'function') { onExternalChange(); }
+        });
+    }
 
     function destroy() {
-        fs.unwatchFile(filePath);
+        if (!(db && db.available)) { fs.unwatchFile(filePath); }
     }
 
     // 仅当集合仍是旧版初始默认内容时替换，保留用户自定义数据
@@ -916,14 +919,21 @@ module.exports = function createAdmin(filePath, onExternalChange) {
 
     function ensure() {
         if (data) { return data; }
-        try {
-            const raw = fs.readFileSync(filePath, 'utf8');
-            data = JSON.parse(raw);
-            diskBaseline = raw;
-        } catch (err) {
-            data = seedData();
-            persist();
-            return data;
+        if (db && db.available) {
+            // 从 SQLite 读取；库为空时 db.readAdmin 会自动从 admin.json 迁移，或返回 null 交由下方种子默认
+            const loaded = db.readAdmin();
+            if (loaded) { data = loaded; }
+            else { data = seedData(); persist(); return data; }
+        } else {
+            try {
+                const raw = fs.readFileSync(filePath, 'utf8');
+                data = JSON.parse(raw);
+                diskBaseline = raw;
+            } catch (err) {
+                data = seedData();
+                persist();
+                return data;
+            }
         }
         // 补齐缺失集合，兼容旧文件
         const seed = seedData();
@@ -1305,6 +1315,8 @@ module.exports = function createAdmin(filePath, onExternalChange) {
         },
         accountCount: function () { return ensure().accounts.length; },
         limits: function () { return ensure().limits; },
+        // 数据库管理页直接改动底层表后，重置内存文档以重新读取最新数据
+        reload: function () { data = null; return ensure(); },
         destroy: destroy
     };
 };

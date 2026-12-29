@@ -133,15 +133,31 @@ function cleanDetails(input) {
     }).filter(Boolean);
 }
 
-module.exports = function createCivilianStore(filePath) {
+module.exports = function createCivilianStore(filePath, db) {
     let data = null;
 
     function persist() {
+        // 市民档案与提交统一落库到 SQLite；无可用引擎时回退写 civilian.json
+        if (db && db.available) { db.writeCivilian(data); return; }
         fs.writeFileSync(filePath, JSON.stringify(data, null, 4) + '\n');
     }
 
     function ensure() {
         if (data) { return data; }
+        if (db && db.available) {
+            const loaded = db.readCivilian();
+            if (loaded) {
+                data = {
+                    version: DATA_VERSION,
+                    characters: Array.isArray(loaded.citizens) ? loaded.citizens : [],
+                    submissions: Array.isArray(loaded.submissions) ? loaded.submissions : []
+                };
+            } else {
+                data = { version: DATA_VERSION, characters: [], submissions: [] };
+                persist();
+            }
+            return data;
+        }
         try {
             const raw = fs.readFileSync(filePath, 'utf8');
             const parsed = JSON.parse(raw);
@@ -256,6 +272,8 @@ module.exports = function createCivilianStore(filePath) {
         updateCharacter: updateCharacter,
         deleteCharacter: deleteCharacter,
         listSubmissions: listSubmissions,
-        addSubmission: addSubmission
+        addSubmission: addSubmission,
+        // 数据库管理页直接改动底层表后，重置内存数据以重新读取
+        reload: function () { data = null; return ensure(); }
     };
 };

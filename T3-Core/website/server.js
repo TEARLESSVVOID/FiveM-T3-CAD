@@ -248,21 +248,36 @@ function pick(obj, keys) {
 
 const sse = require(path.join(BASE_DIR, 'server', 'sse.js'));
 const store = require(path.join(BASE_DIR, 'server', 'state.js'));
+
+// SQLite 数据层：CAD 重要数据（账户、审计日志、记录、市民档案与提交）的唯一数据源
+// 首次启动若库为空，会自动从旧的 config/admin.json、config/civilian.json 迁移
+const db = require(path.join(BASE_DIR, 'server', 'db.js'))(
+    path.join(BASE_DIR, '..', 'config', 't3cad.db'),
+    {
+        adminLegacy: path.join(BASE_DIR, '..', 'config', 'admin.json'),
+        civilianLegacy: path.join(BASE_DIR, '..', 'config', 'civilian.json')
+    }
+);
+
 const admin = require(path.join(BASE_DIR, 'server', 'admin.js'))(
     path.join(BASE_DIR, '..', 'config', 'admin.json'),
-    // admin.json 被外部直接编辑并热重载后，通知所有管理页面同步刷新
+    // 外部直接编辑或数据库管理页改动后，通知所有管理页面同步刷新
     function () {
         if (typeof ctx !== 'undefined' && ctx && ctx.broadcastAdminChange) { ctx.broadcastAdminChange(); }
-    }
+    },
+    db
 );
 
 // 版本检查器：并发探测 GitHub API 与国内可达 CDN 镜像，结果短时缓存
 const version = require(path.join(BASE_DIR, 'server', 'version.js'))(BASE_DIR);
 
-// 民事门户数据：市民角色与提交记录，独立存放于 config/civilian.json
+// 民事门户数据：市民角色与提交记录，与后台数据同库（SQLite）
 const civilians = require(path.join(BASE_DIR, 'server', 'civilian.js'))(
-    path.join(BASE_DIR, '..', 'config', 'civilian.json')
+    path.join(BASE_DIR, '..', 'config', 'civilian.json'),
+    db
 );
+// 启动即初始化市民相关数据表，保证数据库管理页展示完整结构
+try { civilians.listCharacters(); } catch (err) { /* 首次建表失败可忽略 */ }
 
 // 管理员会话：内存保存，12 小时过期，通过 HttpOnly Cookie 携带
 const sessions = new Map();
@@ -422,6 +437,7 @@ const ctx = {
     sse,
     admin,
     civilians,
+    db,
     // 公开配置：社区信息 + 主题 + 部门 + 底栏/循环指示可编辑项
     // 结果缓存：normalize 是纯函数，config 不变时重复计算纯属浪费（SSE 每次连接/广播都会调）
     publicConfig() {
@@ -657,6 +673,7 @@ if (typeof on === 'function' && typeof GetCurrentResourceName === 'function') {
         if (resourceName !== GetCurrentResourceName()) { return; }
         fs.unwatchFile(configPath, syncConfigFromDisk);
         admin.destroy();
+        db.close();
         sse.closeAll();
         server.close();
         console.log('[T3-Core] 网站已停止');

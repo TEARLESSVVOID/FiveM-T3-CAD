@@ -112,6 +112,12 @@ export const SECTIONS = [
         icon: 'settings',
         groups: [
             {
+                label: 'Storage',
+                rows: [
+                    { id: 'database', title: 'Database', desc: 'Browse, query and manage the SQLite database behind the community.', icon: 'layers' }
+                ]
+            },
+            {
                 label: 'Activity and usage',
                 rows: [
                     { id: 'version', title: 'Version & updates', desc: 'Check GitHub for new releases through built-in CDN mirrors.', icon: 'download' },

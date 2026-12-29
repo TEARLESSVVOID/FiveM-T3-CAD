@@ -29,3 +29,8 @@ desktop.ini
 
 # Civilian portal runtime data
 T3-Core/config/civilian.json
+
+# SQLite runtime database
+T3-Core/config/t3cad.db
+T3-Core/config/t3cad.db-wal
+T3-Core/config/t3cad.db-shm

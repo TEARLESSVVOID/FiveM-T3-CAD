@@ -3,6 +3,7 @@ import { el, btn, input, textarea, select, check, colorField, rangeField, field,
 import { iconSvg } from './icons.js';
 import { SECTIONS, findSection } from './schema.js';
 import { applyTheme } from '../themes.js';
+import { renderDbPanel } from './dbpanel.js';
 
 function clone(v) { return JSON.parse(JSON.stringify(v)); }
 
@@ -4551,6 +4552,7 @@ const PANELS = {
     addresses: addressesPanel,
     searchtypes: searchTypesPanel,
     logs: logsPanel,
+    database: renderDbPanel,
     version: versionPanel,
     ai: aiPanel,
     limitsinfo: limitsInfoPanel,
