@@ -110,52 +110,65 @@ module.exports = function createDatabase(filePath, opts) {
     // ---------- 通用表操作（数据库管理页） ----------
 
     function listTables() {
-        const rows = all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
+        const rows = all("SELECT name, type FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY name");
         return rows.map(function (r) {
-            const count = get('SELECT COUNT(*) AS n FROM ' + quote(r.name));
-            return { name: r.name, rows: count ? count.n : 0 };
+            const isTable = r.type === 'table';
+            const count = isTable ? get('SELECT COUNT(*) AS n FROM ' + quote(r.name)) : null;
+            return { name: r.name, type: r.type, rows: count ? count.n : 0, size: isTable ? tableSize(r.name) : null };
         });
     }
 
     function tableInfo(name) {
         if (!tableExists(name)) { return null; }
         const cols = columns(name).map(function (c) {
-            return { name: c.name, type: c.type || '', notnull: !!c.notnull, pk: c.pk > 0, dflt: c.dflt_value };
-        });
-        const indexes = all('PRAGMA index_list(' + quote(name) + ')').map(function (ix) {
-            const fieldRows = all('PRAGMA index_info(' + quote(ix.name) + ')');
-            return { name: ix.name, unique: !!ix.unique, columns: fieldRows.map(function (f) { return f.name; }) };
+            return { cid: c.cid, name: c.name, type: c.type || '', notnull: !!c.notnull, pk: c.pk > 0, dflt: c.dflt_value };
         });
         const count = get('SELECT COUNT(*) AS n FROM ' + quote(name));
-        return { name: name, columns: cols, indexes: indexes, rows: count ? count.n : 0, sql: (get("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", [name]) || {}).sql || '' };
+        return {
+            name: name,
+            type: 'table',
+            columns: cols,
+            indexes: indexInfo(name),
+            rows: count ? count.n : 0,
+            size: tableSize(name),
+            pk: cols.filter(function (c) { return c.pk; }).map(function (c) { return c.name; }),
+            sql: ddlOf(name)
+        };
     }
 
-    // 分页查询：支持排序、全局模糊搜索
+    // 分页查询：支持排序、按列或全表模糊搜索、按列精确过滤
     function selectRows(name, query) {
         if (!tableExists(name)) { return { error: 'Unknown table' }; }
         const q = query || {};
         const cols = columns(name).map(function (c) { return c.name; });
+        const pk = primaryKeys(name);
         const where = [];
         const params = [];
         const search = String(q.search == null ? '' : q.search).trim();
         if (search) {
-            const likeCols = cols.filter(function (c) { return c !== 'pos'; });
-            if (likeCols.length) {
-                where.push(likeCols.map(function (c) { return quote(c) + ' LIKE ?'; }).join(' OR '));
-                likeCols.forEach(function () { params.push('%' + search + '%'); });
+            const target = (q.column && cols.indexOf(q.column) >= 0) ? [q.column] : cols.filter(function (c) { return c !== 'pos'; });
+            if (target.length) {
+                where.push(target.map(function (c) { return quote(c) + ' LIKE ?'; }).join(' OR '));
+                target.forEach(function () { params.push('%' + search + '%'); });
             }
         }
+        const filters = (q.filters && typeof q.filters === 'object') ? q.filters : {};
+        Object.keys(filters).forEach(function (c) {
+            if (cols.indexOf(c) < 0) { return; }
+            where.push(quote(c) + ' IS ?');
+            params.push(coerce(filters[c]));
+        });
         const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
         const total = get('SELECT COUNT(*) AS n FROM ' + quote(name) + clause, params).n;
         const sortRaw = String(q.sort || '');
-        const sort = cols.indexOf(sortRaw) >= 0 ? sortRaw : (cols.indexOf('pos') >= 0 ? 'pos' : (primaryKeys(name)[0] || cols[0]));
+        const sort = cols.indexOf(sortRaw) >= 0 ? sortRaw : (cols.indexOf('pos') >= 0 ? 'pos' : (pk[0] || cols[0]));
         const dir = String(q.dir || '').toLowerCase() === 'desc' ? 'DESC' : 'ASC';
-        const pageSize = Math.max(1, Math.min(500, Math.round(Number(q.pageSize) || 50)));
+        const pageSize = Math.max(1, Math.min(1000, Math.round(Number(q.pageSize) || 50)));
         const page = Math.max(1, Math.round(Number(q.page) || 1));
         const offset = (page - 1) * pageSize;
         const order = sort ? ' ORDER BY ' + quote(sort) + ' ' + dir : '';
         const rows = all('SELECT * FROM ' + quote(name) + clause + order + ' LIMIT ? OFFSET ?', params.concat([pageSize, offset]));
-        return { columns: cols, rows: rows, total: total, page: page, pageSize: pageSize, sort: sort, dir: dir };
+        return { table: name, columns: cols, rows: rows, total: total, page: page, pageSize: pageSize, sort: sort, dir: dir, pk: pk };
     }
 
     function coerce(value) {
@@ -214,15 +227,16 @@ module.exports = function createDatabase(filePath, opts) {
     function runQuery(sql) {
         const s = stripSql(sql);
         if (!s) { return { error: 'Empty query' }; }
+        const t0 = Date.now();
         try {
             if (/^(select|with|pragma|values|explain)/i.test(s)) {
                 const rows = all(s);
-                return { columns: rows.length ? Object.keys(rows[0]) : [], rows: rows, rowCount: rows.length, read: true };
+                return { columns: rows.length ? Object.keys(rows[0]) : [], rows: rows, rowCount: rows.length, read: true, timeMs: Date.now() - t0 };
             }
             exec(s);
-            return { ok: true, read: false };
+            return { ok: true, read: false, timeMs: Date.now() - t0 };
         } catch (err) {
-            return { error: String(err && err.message ? err.message : err) };
+            return { error: String(err && err.message ? err.message : err), timeMs: Date.now() - t0 };
         }
     }
 
@@ -267,35 +281,64 @@ module.exports = function createDatabase(filePath, opts) {
         return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     }
 
+    function csvOf(cols, rows) {
+        const lines = [cols.map(csvCell).join(',')];
+        rows.forEach(function (r) { lines.push(cols.map(function (c) { return csvCell(r[c]); }).join(',')); });
+        return lines.join('\r\n') + '\r\n';
+    }
+
+    function sqlLiteral(v) {
+        if (v === null || v === undefined) { return 'NULL'; }
+        if (typeof v === 'number') { return String(v); }
+        if (typeof v === 'boolean') { return v ? '1' : '0'; }
+        return "'" + String(v).replace(/'/g, "''") + "'";
+    }
+
+    function insertStatements(table, rows) {
+        const cols = columns(table).map(function (c) { return c.name; });
+        return rows.map(function (r) {
+            return 'INSERT INTO ' + quote(table) + ' (' + cols.map(quote).join(', ') + ') VALUES (' + cols.map(function (c) { return sqlLiteral(r[c]); }).join(', ') + ');';
+        });
+    }
+
     function exportCsv(name) {
         if (!tableExists(name)) { return { error: 'Unknown table' }; }
         const cols = columns(name).map(function (c) { return c.name; });
+        return { ok: true, filename: name + '.csv', mime: 'text/csv', content: csvOf(cols, all('SELECT * FROM ' + quote(name))) };
+    }
+
+    // 单表导出：SQL / CSV / JSON，可选仅结构或仅数据
+    function exportTable(name, opts) {
+        if (!tableExists(name)) { return { error: 'Unknown table' }; }
+        const o = opts || {};
+        const fmt = String(o.format || 'sql').toLowerCase();
         const rows = all('SELECT * FROM ' + quote(name));
-        const lines = [cols.map(csvCell).join(',')];
-        rows.forEach(function (r) { lines.push(cols.map(function (c) { return csvCell(r[c]); }).join(',')); });
-        return { ok: true, filename: name + '.csv', content: lines.join('\r\n') + '\r\n' };
+        const cols = columns(name).map(function (c) { return c.name; });
+        if (fmt === 'csv') { return { ok: true, filename: name + '.csv', mime: 'text/csv', content: csvOf(cols, rows) }; }
+        if (fmt === 'json') { return { ok: true, filename: name + '.json', mime: 'application/json', content: JSON.stringify(rows, null, 2) }; }
+        const out = ['-- ' + name, '-- ' + new Date().toISOString()];
+        if (o.structure !== false) { out.push('DROP TABLE IF EXISTS ' + quote(name) + ';', ddlOf(name) + ';'); }
+        if (o.data !== false) { out.push(insertStatements(name, rows).join('\n')); }
+        return { ok: true, filename: name + '.sql', mime: 'application/sql', content: out.join('\n') + '\n' };
     }
 
     function exportSql() {
-        const tables = all("SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL ORDER BY name");
+        const tables = all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL ORDER BY name");
         const out = ['-- T3-Core database dump', '-- ' + new Date().toISOString(), 'PRAGMA foreign_keys=OFF;', 'BEGIN TRANSACTION;'];
         tables.forEach(function (t) {
             out.push('', 'DROP TABLE IF EXISTS ' + quote(t.name) + ';');
-            out.push(t.sql + ';');
-            const rows = all('SELECT * FROM ' + quote(t.name));
-            const cols = columns(t.name).map(function (c) { return c.name; });
-            rows.forEach(function (r) {
-                const vals = cols.map(function (c) {
-                    const v = r[c];
-                    if (v === null || v === undefined) { return 'NULL'; }
-                    if (typeof v === 'number') { return String(v); }
-                    return "'" + String(v).replace(/'/g, "''") + "'";
-                });
-                out.push('INSERT INTO ' + quote(t.name) + ' (' + cols.map(quote).join(', ') + ') VALUES (' + vals.join(', ') + ');');
-            });
+            out.push(ddlOf(t.name) + ';');
+            out.push(insertStatements(t.name, all('SELECT * FROM ' + quote(t.name))).join('\n'));
         });
-        out.push('', 'COMMIT;');
-        return { ok: true, filename: 't3cad-' + new Date().toISOString().slice(0, 10) + '.sql', content: out.join('\n') + '\n' };
+        out.push('', 'COMMIT;', 'PRAGMA foreign_keys=ON;');
+        return { ok: true, filename: 't3cad-' + new Date().toISOString().slice(0, 10) + '.sql', mime: 'application/sql', content: out.join('\n') + '\n' };
+    }
+
+    function exportJson() {
+        const tables = all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
+        const obj = {};
+        tables.forEach(function (t) { obj[t.name] = all('SELECT * FROM ' + quote(t.name)); });
+        return { ok: true, filename: 't3cad-' + new Date().toISOString().slice(0, 10) + '.json', mime: 'application/json', content: JSON.stringify(obj, null, 2) };
     }
 
     // 极简 CSV 解析（支持引号与转义引号）
@@ -343,6 +386,29 @@ module.exports = function createDatabase(filePath, opts) {
             if (!res.error) { inserted++; }
         }
         return { ok: true, inserted: inserted, total: grid.length - 1 };
+    }
+
+    function importJson(table, text, mode) {
+        if (!tableExists(table)) { return { error: 'Unknown table' }; }
+        let arr;
+        try { arr = JSON.parse(String(text || '')); } catch (err) { return { error: 'Invalid JSON' }; }
+        if (!Array.isArray(arr) && arr && Array.isArray(arr.rows)) { arr = arr.rows; }
+        if (!Array.isArray(arr)) { return { error: 'JSON must be an array of row objects' }; }
+        const cols = columns(table).map(function (c) { return c.name; });
+        if (String(mode || '') === 'replace') { exec('DELETE FROM ' + quote(table)); }
+        let inserted = 0;
+        arr.forEach(function (obj) {
+            if (!obj || typeof obj !== 'object') { return; }
+            const values = {};
+            cols.forEach(function (c) {
+                if (!Object.prototype.hasOwnProperty.call(obj, c)) { return; }
+                const v = obj[c];
+                values[c] = (v && typeof v === 'object') ? JSON.stringify(v) : v;
+            });
+            if (insertRow(table, values).error) { return; }
+            inserted++;
+        });
+        return { ok: true, inserted: inserted, total: arr.length };
     }
 
     // ---------- 文档读取/写入 ----------
@@ -550,17 +616,235 @@ module.exports = function createDatabase(filePath, opts) {
         return parsed;
     }
 
-    function status() {
-        let size = 0;
-        try { size = fs.statSync(filePath).size; } catch (err) { size = 0; }
-        let tables = 0;
-        try { tables = listTables().length; } catch (err) { tables = 0; }
+    // ---------- 结构与维护（数据库管理页扩展） ----------
+
+    function validIdent(name) { return /^[A-Za-z_][A-Za-z0-9_]*$/.test(String(name || '').trim()); }
+
+    function ddlOf(name) {
+        const row = get('SELECT sql FROM sqlite_master WHERE name=?', [name]);
+        return row && row.sql ? row.sql : '';
+    }
+
+    function fileSize() { try { return fs.statSync(filePath).size; } catch (err) { return 0; } }
+
+    // 单表占用字节：优先 dbstat 虚表，不可用时返回 null（由界面显示为 n/a）
+    function tableSize(name) {
+        try {
+            const r = get('SELECT SUM(pgsize) AS s FROM dbstat WHERE name=?', [name]);
+            if (r && r.s != null) { return r.s; }
+        } catch (err) { /* dbstat 不可用 */ }
+        return null;
+    }
+
+    function indexInfo(name) {
+        return all('PRAGMA index_list(' + quote(name) + ')').map(function (ix) {
+            const fields = all('PRAGMA index_info(' + quote(ix.name) + ')');
+            return {
+                name: ix.name,
+                unique: !!ix.unique,
+                origin: ix.origin || 'c',
+                partial: !!ix.partial,
+                columns: fields.map(function (f) { return f.name; }),
+                sql: ddlOf(ix.name)
+            };
+        });
+    }
+
+    // 重建表结构（改列名/类型/约束）：建临时表 -> 迁移数据 -> 替换 -> 重建自建索引
+    function rebuildTable(table, defs, renames) {
+        const tmp = '__tmp_' + Math.random().toString(36).slice(2, 8);
+        const oldCols = columns(table).map(function (c) { return c.name; });
+        const keepIdx = indexInfo(table).filter(function (ix) { return ix.origin === 'c'; });
+        const parts = defs.map(function (d) {
+            let s = quote(d.name);
+            if (d.type && /^[A-Za-z0-9() ,']+$/.test(String(d.type))) { s += ' ' + d.type; }
+            if (d.notnull) { s += ' NOT NULL'; }
+            if (d.dflt !== null && d.dflt !== undefined && d.dflt !== '') { s += ' DEFAULT ' + d.dflt; }
+            if (d.pk) { s += ' PRIMARY KEY'; }
+            return s;
+        });
+        exec('CREATE TABLE ' + quote(tmp) + ' (' + parts.join(', ') + ')');
+        const newNames = defs.map(function (d) { return d.name; });
+        const rev = {};
+        Object.keys(renames || {}).forEach(function (oldName) { rev[renames[oldName]] = oldName; });
+        const pairs = defs.map(function (d) { return { target: d.name, source: rev[d.name] || d.name }; })
+            .filter(function (x) { return oldCols.indexOf(x.source) >= 0; });
+        if (pairs.length) {
+            exec('INSERT INTO ' + quote(tmp) + ' (' + pairs.map(function (x) { return quote(x.target); }).join(', ') + ') SELECT ' + pairs.map(function (x) { return quote(x.source); }).join(', ') + ' FROM ' + quote(table));
+        }
+        exec('DROP TABLE ' + quote(table));
+        exec('ALTER TABLE ' + quote(tmp) + ' RENAME TO ' + quote(table));
+        keepIdx.forEach(function (ix) {
+            const cols = ix.columns.map(function (c) { return (renames && renames[c]) || c; }).filter(function (c) { return newNames.indexOf(c) >= 0; });
+            if (!cols.length) { return; }
+            try {
+                exec('CREATE ' + (ix.unique ? 'UNIQUE ' : '') + 'INDEX ' + quote(ix.name) + ' ON ' + quote(table) + ' (' + cols.map(quote).join(', ') + ')');
+            } catch (err) { /* 索引重建失败忽略 */ }
+        });
+    }
+
+    function addColumn(table, def) {
+        if (!tableExists(table)) { return { error: 'Unknown table' }; }
+        const d = def || {};
+        const name = String(d.name || '').trim();
+        if (!validIdent(name)) { return { error: 'Invalid column name' }; }
+        if (columns(table).some(function (c) { return c.name === name; })) { return { error: 'Column already exists' }; }
+        let sql = 'ALTER TABLE ' + quote(table) + ' ADD COLUMN ' + quote(name);
+        if (d.type && /^[A-Za-z0-9() ,']+$/.test(String(d.type))) { sql += ' ' + String(d.type); }
+        if (d.notnull) { sql += ' NOT NULL'; }
+        if (d.dflt !== null && d.dflt !== undefined && d.dflt !== '') { sql += ' DEFAULT ' + d.dflt; }
+        try { exec(sql); return { ok: true }; } catch (err) { return { error: String(err && err.message || err) }; }
+    }
+
+    function dropColumn(table, name) {
+        if (!tableExists(table)) { return { error: 'Unknown table' }; }
+        if (!columns(table).some(function (c) { return c.name === name; })) { return { error: 'Unknown column' }; }
+        if (primaryKeys(table).indexOf(name) >= 0) { return { error: 'Cannot drop a primary key column' }; }
+        try { exec('ALTER TABLE ' + quote(table) + ' DROP COLUMN ' + quote(name)); return { ok: true }; }
+        catch (err) { return { error: String(err && err.message || err) }; }
+    }
+
+    function renameColumn(table, from, to) {
+        if (!tableExists(table)) { return { error: 'Unknown table' }; }
+        if (!columns(table).some(function (c) { return c.name === from; })) { return { error: 'Unknown column' }; }
+        if (!validIdent(to)) { return { error: 'Invalid column name' }; }
+        if (columns(table).some(function (c) { return c.name === to; })) { return { error: 'Column already exists' }; }
+        try { exec('ALTER TABLE ' + quote(table) + ' RENAME COLUMN ' + quote(from) + ' TO ' + quote(to)); return { ok: true }; }
+        catch (err) { return { error: String(err && err.message || err) }; }
+    }
+
+    // 修改列：改名/改类型/改非空或默认值（通过重建表实现）
+    function alterColumn(table, name, next) {
+        if (!tableExists(table)) { return { error: 'Unknown table' }; }
+        const info = tableInfo(table);
+        if (!info) { return { error: 'Unknown table' }; }
+        const n = next || {};
+        const defs = [];
+        const renames = {};
+        for (let i = 0; i < info.columns.length; i++) {
+            const c = info.columns[i];
+            if (c.name !== name) { defs.push({ name: c.name, type: c.type, notnull: c.notnull, dflt: c.dflt, pk: c.pk }); continue; }
+            const nn = String(n.name || c.name).trim();
+            if (!validIdent(nn)) { return { error: 'Invalid column name' }; }
+            if (nn !== c.name && info.columns.some(function (x) { return x.name === nn; })) { return { error: 'Column already exists' }; }
+            if (nn !== c.name) { renames[c.name] = nn; }
+            defs.push({ name: nn, type: (n.type == null ? c.type : String(n.type)), notnull: (n.notnull == null ? c.notnull : !!n.notnull), dflt: (n.dflt === undefined ? c.dflt : n.dflt), pk: c.pk });
+        }
+        try { rebuildTable(table, defs, renames); return { ok: true }; }
+        catch (err) { return { error: String(err && err.message || err) }; }
+    }
+
+    function renameTable(from, to) {
+        if (!tableExists(from)) { return { error: 'Unknown table' }; }
+        if (!validIdent(to)) { return { error: 'Invalid table name' }; }
+        if (tableExists(to)) { return { error: 'Table already exists' }; }
+        try { exec('ALTER TABLE ' + quote(from) + ' RENAME TO ' + quote(to)); return { ok: true }; }
+        catch (err) { return { error: String(err && err.message || err) }; }
+    }
+
+    function copyTable(src, dst, opts) {
+        if (!tableExists(src)) { return { error: 'Unknown table' }; }
+        if (!validIdent(dst)) { return { error: 'Invalid table name' }; }
+        if (tableExists(dst)) { return { error: 'Table already exists' }; }
+        const srcSql = ddlOf(src);
+        const body = srcSql.slice(srcSql.indexOf('('));
+        if (!body) { return { error: 'Cannot read source structure' }; }
+        const o = opts || {};
+        try {
+            exec('CREATE TABLE ' + quote(dst) + ' ' + body);
+            if (o.data !== false) { exec('INSERT INTO ' + quote(dst) + ' SELECT * FROM ' + quote(src)); }
+            return { ok: true };
+        } catch (err) { return { error: String(err && err.message || err) }; }
+    }
+
+    function createIndex(table, opts) {
+        if (!tableExists(table)) { return { error: 'Unknown table' }; }
+        const o = opts || {};
+        const name = String(o.name || '').trim();
+        if (!validIdent(name)) { return { error: 'Invalid index name' }; }
+        const cols = (o.columns || []).filter(validIdent);
+        if (!cols.length) { return { error: 'No columns selected' }; }
+        if (indexInfo(table).some(function (ix) { return ix.name === name; })) { return { error: 'Index already exists' }; }
+        const sql = 'CREATE ' + (o.unique ? 'UNIQUE ' : '') + 'INDEX ' + quote(name) + ' ON ' + quote(table) + ' (' + cols.map(quote).join(', ') + ')';
+        try { exec(sql); return { ok: true }; } catch (err) { return { error: String(err && err.message || err) }; }
+    }
+
+    function dropIndex(name) {
+        if (!get("SELECT name FROM sqlite_master WHERE type='index' AND name=?", [name])) { return { error: 'Unknown index' }; }
+        try { exec('DROP INDEX ' + quote(name)); return { ok: true }; } catch (err) { return { error: String(err && err.message || err) }; }
+    }
+
+    function vacuum() {
+        try { exec('VACUUM'); return { ok: true, size: fileSize() }; } catch (err) { return { error: String(err && err.message || err) }; }
+    }
+
+    function explainQuery(sql) {
+        const s = stripSql(sql);
+        if (!s) { return { error: 'Empty query' }; }
+        try {
+            const rows = all('EXPLAIN QUERY PLAN ' + s);
+            return { columns: rows.length ? Object.keys(rows[0]) : [], rows: rows, rowCount: rows.length, read: true };
+        } catch (err) { return { error: String(err && err.message || err) }; }
+    }
+
+    // 全库搜索：对每张表的文本列做 LIKE 匹配，返回分组结果
+    function searchDatabase(term, limitPerTable) {
+        const t = String(term || '').trim();
+        if (!t) { return { tables: [], total: 0 }; }
+        const limit = Math.max(1, Math.min(200, Math.round(Number(limitPerTable) || 20)));
+        const groups = [];
+        let total = 0;
+        listTables().filter(function (x) { return x.type === 'table'; }).forEach(function (tb) {
+            const cols = columns(tb.name).map(function (c) { return c.name; }).filter(function (c) { return c !== 'pos'; });
+            if (!cols.length) { return; }
+            const where = cols.map(function (c) { return quote(c) + ' LIKE ?'; }).join(' OR ');
+            const params = cols.map(function () { return '%' + t + '%'; });
+            try {
+                const n = (get('SELECT COUNT(*) AS n FROM ' + quote(tb.name) + ' WHERE ' + where, params) || {}).n || 0;
+                if (!n) { return; }
+                groups.push({ table: tb.name, matches: n, columns: cols, rows: all('SELECT * FROM ' + quote(tb.name) + ' WHERE ' + where + ' LIMIT ' + limit, params) });
+                total += n;
+            } catch (err) { /* 跳过无法搜索的表 */ }
+        });
+        return { tables: groups, total: total };
+    }
+
+    function overview() {
+        let version = null, pageSize = null, pageCount = null, journal = null;
+        try { version = (get('SELECT sqlite_version() AS v') || {}).v; } catch (err) { /* 忽略 */ }
+        try { pageSize = (get('PRAGMA page_size') || {}).page_size; } catch (err) { /* 忽略 */ }
+        try { pageCount = (get('PRAGMA page_count') || {}).page_count; } catch (err) { /* 忽略 */ }
+        try { journal = (get('PRAGMA journal_mode') || {}).journal_mode; } catch (err) { /* 忽略 */ }
+        const tables = listTables();
         return {
             available: !!DatabaseSync,
             engine: 'node:sqlite',
+            name: path.basename(filePath),
             path: filePath,
-            size: size,
+            version: version,
+            encoding: 'UTF-8',
+            pageSize: pageSize,
+            pageCount: pageCount,
+            journal: journal,
+            size: fileSize(),
+            tables: tables.length,
+            rows: tables.reduce(function (a, t) { return a + (t.rows || 0); }, 0)
+        };
+    }
+
+    function status() {
+        let tables = 0, rows = 0, version = null;
+        try { const list = listTables(); tables = list.length; rows = list.reduce(function (a, t) { return a + (t.rows || 0); }, 0); } catch (err) { /* 忽略 */ }
+        try { version = (get('SELECT sqlite_version() AS v') || {}).v; } catch (err) { /* 忽略 */ }
+        return {
+            available: !!DatabaseSync,
+            engine: 'node:sqlite',
+            name: path.basename(filePath),
+            path: filePath,
+            version: version,
+            size: fileSize(),
             tables: tables,
+            rows: rows,
             error: DatabaseSync ? null : (openError ? String(openError.message || openError) : 'SQLite engine unavailable')
         };
     }
@@ -593,6 +877,21 @@ module.exports = function createDatabase(filePath, opts) {
         readCivilian: readCivilian,
         writeCivilian: writeCivilian,
         status: status,
+        overview: overview,
+        searchDatabase: searchDatabase,
+        explainQuery: explainQuery,
+        renameTable: renameTable,
+        copyTable: copyTable,
+        vacuum: vacuum,
+        addColumn: addColumn,
+        dropColumn: dropColumn,
+        renameColumn: renameColumn,
+        alterColumn: alterColumn,
+        createIndex: createIndex,
+        dropIndex: dropIndex,
+        exportTable: exportTable,
+        exportJson: exportJson,
+        importJson: importJson,
         close: function () { if (api) { try { api.close(); } catch (err) { /* 忽略 */ } } api = null; }
     };
     return db;

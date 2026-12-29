@@ -3407,3 +3407,267 @@ a.btn {
         max-height: 220px;
     }
 }
+
+/* ============================================================
+   数据库管理面板 v2：服务器信息条 / 侧栏过滤 / 批量操作 / 行内编辑
+   ============================================================ */
+.dbx-topbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    margin-top: 14px;
+    padding: 12px 14px;
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+}
+
+.dbx-topitem {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 84px;
+}
+
+.dbx-topitem.is-error {
+    color: #f1b5ad;
+}
+
+.dbx-toplabel {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-3);
+}
+
+.dbx-topvalue {
+    font-size: 13px;
+    color: var(--text-1);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 240px;
+}
+
+.dbx-side-search {
+    padding: 0 4px;
+}
+
+.dbx-side-search .input {
+    height: 30px;
+    font-size: 12px;
+}
+
+.dbx-crumb-x {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin-left: 8px;
+    border: 1px solid var(--hairline);
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-3);
+    vertical-align: middle;
+    cursor: pointer;
+}
+
+.dbx-crumb-x:hover {
+    color: #f1b5ad;
+    border-color: rgba(196, 92, 80, 0.5);
+}
+
+.dbx-search {
+    flex: 0 1 220px;
+    min-width: 150px;
+}
+
+.dbx-check {
+    width: 34px;
+    text-align: center;
+}
+
+.dbx-check input {
+    cursor: pointer;
+}
+
+.dbx-num {
+    width: 44px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-3);
+    text-align: right;
+}
+
+.dbx-link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.dbx-link:hover {
+    text-decoration: underline;
+}
+
+.dbx-link.is-danger {
+    color: #e79c92;
+}
+
+.dbx-link + .dbx-link {
+    margin-left: 12px;
+}
+
+.dbx-actions {
+    white-space: nowrap;
+}
+
+.dbx-withsel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid rgba(var(--accent-rgb), 0.35);
+    border-radius: 9px;
+    background: rgba(var(--accent-rgb), 0.08);
+}
+
+.dbx-withsel-label {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-1);
+    margin-right: 4px;
+}
+
+.dbx-inline .db-td {
+    padding: 3px 6px;
+}
+
+.dbx-inline-input {
+    width: 100%;
+    min-width: 90px;
+    height: 30px;
+    padding: 4px 8px;
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 5px;
+    color: var(--text-1);
+    font-family: var(--font-mono);
+    font-size: 12px;
+}
+
+.dbx-addform {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    background: var(--surface-2);
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+}
+
+.dbx-inline-form {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+}
+
+.dbx-inline-form .input {
+    flex: 0 1 180px;
+    min-width: 120px;
+}
+
+.dbx-inline-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-2);
+}
+
+.dbx-checkbox {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.dbx-ops {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 12px;
+}
+
+.dbx-op {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+}
+
+.dbx-op-title {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-1);
+}
+
+.dbx-op-desc {
+    margin: 0;
+    flex: 1;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-2);
+}
+
+.dbx-op .btn {
+    align-self: flex-start;
+}
+
+.dbx-history {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.dbx-hist-item {
+    max-width: 240px;
+    padding: 4px 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border: 1px solid var(--hairline);
+    border-radius: 6px;
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.dbx-hist-item:hover {
+    color: var(--text-1);
+    border-color: var(--hairline-strong);
+}
+
+.dbx-foot {
+    padding-top: 4px;
+}
+
+.db-panel .input.input,
+.db-panel .select {
+    height: 32px;
+}

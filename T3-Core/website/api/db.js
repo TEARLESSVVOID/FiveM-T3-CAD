@@ -106,14 +106,22 @@ function run(req, res, ctx, pathname) {
         if (action === 'status' && method === 'GET') {
             return result(200, db.status());
         }
+        if (action === 'overview' && method === 'GET') {
+            return result(200, { overview: db.overview(), tables: db.listTables() });
+        }
         if (action === 'tables' && method === 'GET') {
             return result(200, { tables: db.listTables(), status: db.status() });
         }
         if (action === 'rows' && method === 'GET') {
             const q = queryOf();
+            const filters = {};
+            q.forEach(function (value, key) {
+                if (key.indexOf('filter.') === 0) { filters[key.slice(7)] = value; }
+            });
             const info = db.selectRows(q.get('table'), {
                 page: q.get('page'), pageSize: q.get('pageSize'),
-                sort: q.get('sort'), dir: q.get('dir'), search: q.get('search')
+                sort: q.get('sort'), dir: q.get('dir'),
+                search: q.get('search'), column: q.get('column'), filters: filters
             });
             return result(info.error ? 400 : 200, info);
         }
@@ -121,11 +129,20 @@ function run(req, res, ctx, pathname) {
             const info = db.tableInfo(queryOf().get('table'));
             return result(info ? 200 : 404, info || { error: 'Unknown table' });
         }
+        if (action === 'search' && method === 'GET') {
+            const q = queryOf();
+            return result(200, db.searchDatabase(q.get('term'), q.get('limit')));
+        }
         if (action === 'export' && method === 'GET') {
             const q = queryOf();
             if (q.get('sql')) { return result(200, db.exportSql()); }
-            const csv = db.exportCsv(q.get('table'));
-            return result(csv.error ? 400 : 200, csv);
+            if (q.get('json')) { return result(200, db.exportJson()); }
+            const r = db.exportTable(q.get('table'), {
+                format: q.get('format') || 'csv',
+                structure: q.get('structure') !== '0',
+                data: q.get('data') !== '0'
+            });
+            return result(r.error ? 400 : 200, r);
         }
 
         // ---- 写操作（需要请求体） ----
@@ -149,6 +166,10 @@ function run(req, res, ctx, pathname) {
                 return json(res, r.error ? 400 : 200, r);
             }
             if (action === 'query' && method === 'POST') {
+                if (body.explain) {
+                    const e = db.explainQuery(body.sql || '');
+                    return json(res, e.error ? 400 : 200, e);
+                }
                 const r = db.runQuery(body.sql || '');
                 if (!r.error && !r.read) { afterWrite(); }
                 return json(res, r.error ? 400 : 200, r);
@@ -180,6 +201,56 @@ function run(req, res, ctx, pathname) {
             }
             if (action === 'import/sql' && method === 'POST') {
                 const r = db.execScript(body.sql || '');
+                if (!r.error) { afterWrite(); }
+                return json(res, r.error ? 400 : 200, r);
+            }
+            if (action === 'import/json' && method === 'POST') {
+                const r = db.importJson(body.table, body.content || '', body.mode);
+                if (!r.error) { afterWrite(); }
+                return json(res, r.error ? 400 : 200, r);
+            }
+            if (action === 'tables/rename' && method === 'POST') {
+                const r = db.renameTable(body.name, body.newName);
+                if (!r.error) { afterWrite(); }
+                return json(res, r.error ? 400 : 200, r);
+            }
+            if (action === 'tables/copy' && method === 'POST') {
+                const r = db.copyTable(body.name, body.newName, { data: body.data !== false });
+                if (!r.error) { afterWrite(); }
+                return json(res, r.error ? 400 : 200, r);
+            }
+            if (action === 'tables/optimize' && method === 'POST') {
+                const r = db.vacuum();
+                if (!r.error) { afterWrite(); }
+                return json(res, r.error ? 400 : 200, r);
+            }
+            if (action === 'columns/add' && method === 'POST') {
+                const r = db.addColumn(body.table, body.column || {});
+                if (!r.error) { afterWrite(); }
+                return json(res, r.error ? 400 : 200, r);
+            }
+            if (action === 'columns/alter' && method === 'POST') {
+                const r = db.alterColumn(body.table, body.column, body.values || {});
+                if (!r.error) { afterWrite(); }
+                return json(res, r.error ? 400 : 200, r);
+            }
+            if (action === 'columns/rename' && method === 'POST') {
+                const r = db.renameColumn(body.table, body.column, body.newName);
+                if (!r.error) { afterWrite(); }
+                return json(res, r.error ? 400 : 200, r);
+            }
+            if (action === 'columns/drop' && method === 'POST') {
+                const r = db.dropColumn(body.table, body.column);
+                if (!r.error) { afterWrite(); }
+                return json(res, r.error ? 400 : 200, r);
+            }
+            if (action === 'index/create' && method === 'POST') {
+                const r = db.createIndex(body.table, body);
+                if (!r.error) { afterWrite(); }
+                return json(res, r.error ? 400 : 200, r);
+            }
+            if (action === 'index/drop' && method === 'POST') {
+                const r = db.dropIndex(body.name);
                 if (!r.error) { afterWrite(); }
                 return json(res, r.error ? 400 : 200, r);
             }
