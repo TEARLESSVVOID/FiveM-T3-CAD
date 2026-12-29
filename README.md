@@ -202,6 +202,26 @@ Adding a preset later:
 
 An effect follows the same pattern: register it in `EFFECTS` in `scripts/themes.js`, add `html[data-effect="…"]` rules in `styles/themes.css` (with `prefers-reduced-motion` fallbacks) and append the id to `THEME_EFFECTS` in `website/server.js`.
 
+### Voice (offline TTS)
+
+The portal ships an offline text-to-speech engine that runs **inside the browser** (WebAssembly) — no extra Node process and no external service. It bundles the Piper runtime, the onnxruntime / phonemize runtimes and the `en_US-libritts_r-medium` voice (speaker 0):
+
+- `media/piper/piper-tts-web.js` — Piper engine.
+- `media/piper/onnx/` and `media/piper/piper/` — onnxruntime and phonemize WASM/data files.
+- `media/piper/voices/en/en_US/libritts_r/medium/en_US-libritts_r-medium.onnx(.json)` — voice model.
+- `media/piper/tts-worker.js` — module worker that loads the engine from local paths and synthesizes speech.
+- `scripts/tts.js` — front-end API (`window.T3TTS`), loaded by `pages/index.html` and `pages/admin.html`.
+
+Usage:
+
+```js
+T3TTS.speak('Dispatch to all units.');                             // 合成并播放
+T3TTS.synthesize('…').then((blob) => { /* blob: audio/x-wav */ }); // 只合成，不播放
+T3TTS.setVolume(0.8);
+```
+
+The voice provider points at the local `voices/` folder, so synthesis never reaches the network. Everything under `media/piper/**` is served by the existing `server.js` static handler (`.wasm` is sent as `application/wasm`).
+
 ### Structure
 
 ```text
@@ -222,7 +242,9 @@ T3-Core/
     └── media/
         ├── images/
         ├── videos/
-        └── fonts/
+        ├── fonts/
+        ├── audio/          # Bundled notification sounds
+        └── piper/          # Offline Piper TTS: engine + onnx/wasm runtimes + voice model + worker
 ```
 
 ## T3-idcard

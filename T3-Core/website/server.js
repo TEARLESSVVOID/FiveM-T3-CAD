@@ -301,6 +301,8 @@ const MIME = {
     '.css':  'text/css; charset=utf-8',
     '.js':   'text/javascript; charset=utf-8',
     '.json': 'application/json',
+    '.wasm': 'application/wasm',
+    '.data': 'application/octet-stream',
     '.svg':  'image/svg+xml',
     '.png':  'image/png',
     '.jpg':  'image/jpeg',

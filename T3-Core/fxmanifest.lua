@@ -16,5 +16,5 @@ server_script 'integrations/roster.lua'
 
 files {
     'config/website.json',
-    'website/**/*'
+    'website/**/*' -- 含网站静态资源，以及 media/piper 下离线语音引擎与模型
 }
