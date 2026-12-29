@@ -1,4 +1,4 @@
-// 管理后台导航结构：与 Sonoran CAD 后台一致的四个分区与分组行
+// 管理后台导航结构：四个分区与分组行
 export const SECTIONS = [
     {
         id: 'access',

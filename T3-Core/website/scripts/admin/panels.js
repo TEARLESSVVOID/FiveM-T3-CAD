@@ -1,5 +1,5 @@
 // 各设置面板：外观、部门、账户、密钥、代码表、记录模板、日志与危险区域
-import { el, btn, input, textarea, select, check, colorField, rangeField, field, readForm, listEditor, playTone, playSample, confirmDialog } from './controls.js';
+import { el, btn, input, textarea, select, check, colorField, rangeField, field, readForm, listEditor, playTone, playSample, playEventSample, confirmDialog } from './controls.js';
 import { iconSvg } from './icons.js';
 import { SECTIONS, findSection } from './schema.js';
 import { applyTheme } from '../themes.js';
@@ -458,7 +458,7 @@ function communityPanel(ctx) {
             field('Display Discord link', check('showDiscord', 'Show Discord link on the portal', !!cfg.showDiscord))
         ),
         grid2(
-            field('Voice command keyword', input({ name: 'voiceKeyword', value: cfg.voiceKeyword || 'sonoran', placeholder: 'sonoran' }), 'Keyword spoken in game to open the CAD voice interface.'),
+            field('Voice command keyword', input({ name: 'voiceKeyword', value: cfg.voiceKeyword || 'cad', placeholder: 'cad' }), 'Keyword spoken in game to open the CAD voice interface.'),
             field('Logo URL', logoIn)
         )
     );
@@ -891,7 +891,7 @@ function departmentsPanel(ctx) {
     const holder = el('div', 'dept-builder');
     const search = searchBar('Search agencies and departments');
     p.body.appendChild(search.el);
-    p.body.appendChild(card(hint('Up to ' + limit + ' departments. Agencies group departments the way Sonoran does — each agency shows how many departments belong to it. The ID is what players type in game with /dept <id>. Hidden departments stay selectable in game but disappear from the portal carousel.')));
+    p.body.appendChild(card(hint('Up to ' + limit + ' departments. Agencies group departments — each agency shows how many departments belong to it. The ID is what players type in game with /dept <id>. Hidden departments stay selectable in game but disappear from the portal carousel.')));
     p.body.appendChild(holder);
 
     function agencyById(id) {
@@ -1863,22 +1863,32 @@ function unitStatusPanel(ctx) {
     return p.root;
 }
 
-const SOUND_SUCCESS_EVENTS = [
-    { key: 'call_assigned', label: 'Assigned to call', tone: 'chime' },
-    { key: 'call_removed', label: 'Removed from call', tone: 'ping' },
-    { key: 'call_priority', label: 'Call priority changed', tone: 'beep' },
-    { key: 'dispatch_update', label: 'Dispatch update', tone: 'ping' },
-    { key: 'call_closed', label: 'Call closed', tone: 'chime' },
-    { key: 'dispatch_note', label: 'Dispatch note added', tone: 'ping' },
-    { key: 'new_call', label: 'New dispatch call', tone: 'alert' },
-    { key: 'emergency_call', label: 'Incoming emergency call', tone: 'alert' },
-    { key: 'unit_message', label: 'Unit message', tone: 'ping' },
-    { key: 'unit_emergency', label: 'Unit emergency', tone: 'alert' },
-    { key: 'signal_activated', label: 'Signal activated', tone: 'beep' },
-    { key: 'signal_cleared', label: 'Signal cleared', tone: 'beep' },
-    { key: 'status_updated', label: 'Status updated', tone: 'ping' },
-    { key: 'timer_expired', label: 'Timer expired', tone: 'chime' }
+const SOUND_MEDIA_BASE = '/media/audio/notifications';
+const SOUND_MODE_OPTIONS = [
+    { value: 'tone', label: 'Tone only' },
+    { value: 'voice', label: 'Voice only' },
+    { value: 'both', label: 'Tone then voice' }
 ];
+// file 为内置音频文件名，mode 为其默认播放模式
+const SOUND_SUCCESS_EVENTS = [
+    { key: 'call_assigned', label: 'Assigned to call', tone: 'chime', file: 'callAssigned', mode: 'both' },
+    { key: 'call_removed', label: 'Removed from call', tone: 'ping', file: 'callRemoved', mode: 'both' },
+    { key: 'call_priority', label: 'Call priority changed', tone: 'beep', file: 'callPriority', mode: 'both' },
+    { key: 'dispatch_update', label: 'Dispatch update', tone: 'ping', file: 'callEdit', mode: 'tone' },
+    { key: 'call_closed', label: 'Call closed', tone: 'chime', file: 'callClose', mode: 'both' },
+    { key: 'dispatch_note', label: 'Dispatch note added', tone: 'ping', file: 'dispatchNote', mode: 'tone' },
+    { key: 'new_call', label: 'New dispatch call', tone: 'alert', file: 'callOpen', mode: 'both' },
+    { key: 'emergency_call', label: 'Incoming emergency call', tone: 'alert', file: 'emergencyCall', mode: 'both' },
+    { key: 'unit_message', label: 'Unit message', tone: 'ping', file: 'chat', mode: 'tone' },
+    { key: 'unit_emergency', label: 'Unit emergency', tone: 'alert', file: 'panic', mode: 'both' },
+    { key: 'signal_activated', label: 'Signal activated', tone: 'beep', file: 'signal', mode: 'both' },
+    { key: 'signal_cleared', label: 'Signal cleared', tone: 'beep', file: 'signalClear', mode: 'both' },
+    { key: 'status_updated', label: 'Status updated', tone: 'ping', file: 'statusChange', mode: 'tone' },
+    { key: 'timer_expired', label: 'Timer expired', tone: 'chime', file: 'timer', mode: 'both' }
+];
+
+function notificationToneUrl(ev) { return SOUND_MEDIA_BASE + '/tone/' + ev.file + '.mp3'; }
+function notificationVoiceUrl(ev) { return SOUND_MEDIA_BASE + '/voice/' + ev.file + '.mp3'; }
 
 function notificationsPanel(ctx) {
     const snd = ctx.admin.sounds || { enabled: true, volume: 0.6, events: {} };
@@ -1890,7 +1900,8 @@ function notificationsPanel(ctx) {
             SOUND_SUCCESS_EVENTS.forEach(function (ev) {
                 events[ev.key] = {
                     url: String(data['ev_' + ev.key + '_url'] || ''),
-                    tone: data['ev_' + ev.key + '_tone'] || ev.tone
+                    tone: data['ev_' + ev.key + '_tone'] || ev.tone,
+                    mode: SOUND_MODE_OPTIONS.some(function (m) { return m.value === data['ev_' + ev.key + '_mode']; }) ? data['ev_' + ev.key + '_mode'] : ev.mode
                 };
             });
             await saveCollection(ctx, 'sounds', { enabled: data.enabled, volume: data.volume, events: events });
@@ -1902,18 +1913,19 @@ function notificationsPanel(ctx) {
     p.body.appendChild(c);
 
     const evCard = card(cardTitle('Event sounds'));
-    evCard.appendChild(hint('Paste an audio URL / site path or upload an audio file (max 300 KB). Leave the URL empty to use the default tone. Each event can be previewed before saving.'));
+    evCard.appendChild(hint('Each event uses default clips bundled with the site: a tone at /media/audio/notifications/tone and a voice clip at /media/audio/notifications/voice. Choose Tone, Voice or Tone then voice. Uploading a file or pasting a URL only replaces the tone clip (max 300 KB); the fallback tone plays if audio cannot be played.'));
     SOUND_SUCCESS_EVENTS.forEach(function (ev) {
-        const current = sndEvents[ev.key] && typeof sndEvents[ev.key] === 'object' ? sndEvents[ev.key] : { url: '', tone: ev.tone };
+        const current = sndEvents[ev.key] && typeof sndEvents[ev.key] === 'object' ? sndEvents[ev.key] : { url: '', tone: ev.tone, mode: ev.mode };
         const row = el('div', 'event-card');
         const head = el('div', 'event-card-head');
         head.appendChild(el('span', 'event-label', ev.label));
-        const urlIn = input({ name: 'ev_' + ev.key + '_url', value: current.url || '', placeholder: 'https://.../sound.mp3' });
+        const urlIn = input({ name: 'ev_' + ev.key + '_url', value: current.url || notificationToneUrl(ev), placeholder: notificationToneUrl(ev) });
         const toneSel = select('ev_' + ev.key + '_tone', TONE_OPTIONS.some(function (t) { return t.value === current.tone; }) ? current.tone : ev.tone, TONE_OPTIONS.filter(function (t) { return t.value !== 'none'; }));
+        const modeSel = select('ev_' + ev.key + '_mode', SOUND_MODE_OPTIONS.some(function (m) { return m.value === current.mode; }) ? current.mode : ev.mode, SOUND_MODE_OPTIONS);
         const play = btn('Play', 'btn-ghost btn-sm', 'play');
         play.addEventListener('click', function () {
             const vol = Number((p.body.querySelector('[data-name="volume"]') || {}).value || 0.6);
-            playSample(urlIn.value, toneSel.value, vol);
+            playEventSample(urlIn.value, toneSel.value, notificationVoiceUrl(ev), modeSel.value, vol);
         });
         const upload = btn('Upload', 'btn-ghost btn-sm', 'upload');
         upload.addEventListener('click', function () {
@@ -1925,16 +1937,18 @@ function notificationsPanel(ctx) {
         });
         const useDefault = btn('Use default tone', 'btn-ghost btn-sm');
         useDefault.addEventListener('click', function () {
-            urlIn.value = '';
+            urlIn.value = notificationToneUrl(ev);
             toneSel.value = ev.tone;
+            modeSel.value = ev.mode;
             urlIn.dispatchEvent(new Event('input', { bubbles: true }));
         });
         head.appendChild(play);
         head.appendChild(upload);
         head.appendChild(useDefault);
         row.appendChild(head);
-        row.appendChild(field('Audio URL', urlIn));
-        row.appendChild(field('Default tone', toneSel));
+        row.appendChild(field('Tone audio URL', urlIn));
+        row.appendChild(field('Sound mode', modeSel));
+        row.appendChild(field('Fallback tone', toneSel));
         evCard.appendChild(row);
     });
     p.body.appendChild(evCard);
@@ -1957,7 +1971,7 @@ function soundboardPanel(ctx) {
     const p = frame(ctx, { title: 'Soundboard', desc: 'Tones dispatch can play on demand.', icon: 'volume' }, {
         onSave: async function () { await saveCollection(ctx, 'soundboard', editor.read()); }
     });
-    p.body.appendChild(card(hint('Leave Audio URL empty to use the built-in synthesized tone, or paste a direct audio link (.mp3 / .wav), or upload an audio file (max 300 KB). Pick an icon and color to tag the tone across the CAD.')));
+    p.body.appendChild(card(hint('Defaults use bundled notification clips under /media/audio/notifications/tone (for example /media/audio/notifications/tone/callOpen.mp3). Leave Audio URL empty to use only the synthesized fallback tone, or paste a direct audio link (.mp3 / .wav), or upload an audio file (max 300 KB). Pick an icon and color to tag the tone across the CAD.')));
     const editor = listEditor({
         items: ctx.admin.soundboard || [],
         addLabel: 'Add tone board',
@@ -2005,6 +2019,7 @@ function quickIntelPanel(ctx) {
         flows: clone(src.flows || [])
     };
     let qSel = 0;
+    let editorIndex = -1;
 
     const p = frame(ctx, { title: 'RapidIQ', desc: 'Questions, paths, codes and flows for rapid call intake.', icon: 'sparkles' }, {
         onSave: async function () {
@@ -2018,18 +2033,22 @@ function quickIntelPanel(ctx) {
     let listBox = null;
     let searchInp = null;
     const ANSWER_TYPE_OPTIONS = [
-        { value: 'truefalse', label: 'Yes / No' },
-        { value: 'multiplechoice', label: 'Multiple choice' },
         { value: 'text', label: 'Text' },
-        { value: 'number', label: 'Number' }
+        { value: 'number', label: 'Number' },
+        { value: 'address', label: 'Address' },
+        { value: 'truefalse', label: 'Yes / No' },
+        { value: 'multiplechoice', label: 'Multiple choice' }
     ];
 
     function syncQuestion() {
         if (!editorBox || !state.questions[qSel]) { return; }
+        // 编辑器 DOM 必须与当前选中的题目一致，避免切换题目时把上一题的输入覆盖到新题
+        if (editorIndex !== qSel || !editorBox.querySelector('.rq-type')) { return; }
         const q = state.questions[qSel];
         const keyIn = editorBox.querySelector('.rq-key');
         const textIn = editorBox.querySelector('.rq-text');
         const typeSel = editorBox.querySelector('.rq-type');
+        const maskIn = editorBox.querySelector('.rq-mask');
         if (keyIn) { q.key = keyIn.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_'); }
         if (textIn) { q.text = textIn.value; }
         if (typeSel) { q.answerType = typeSel.value; }
@@ -2042,10 +2061,13 @@ function quickIntelPanel(ctx) {
                 });
             });
             q.options = opts;
+            q.mask = '';
         } else if (q.answerType === 'truefalse') {
             q.options = [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }];
+            q.mask = '';
         } else {
             q.options = [];
+            q.mask = maskIn ? String(maskIn.value || '').trim().slice(0, 40) : (q.mask || '');
         }
     }
 
@@ -2077,9 +2099,11 @@ function quickIntelPanel(ctx) {
         editorBox.innerHTML = '';
         const q = state.questions[qSel];
         if (!q) {
+            editorIndex = -1;
             editorBox.appendChild(el('div', 'empty-state', 'Select or add a question to edit it.'));
             return;
         }
+        editorIndex = qSel;
         const grid = el('div', 'grid-2');
         const keyIn = input({ value: q.key || '', placeholder: 'aed' });
         keyIn.classList.add('rq-key', 'input');
@@ -2098,13 +2122,20 @@ function quickIntelPanel(ctx) {
         textIn.classList.add('rq-text', 'textarea');
         editorBox.appendChild(field('Question', textIn));
 
-        if (q.answerType === 'truefalse') {
+        if (q.answerType === 'text' || q.answerType === 'number' || q.answerType === 'address') {
+            const maskIn = input({ value: q.mask || '', placeholder: '(###) ###-####' });
+            maskIn.classList.add('rq-mask', 'input');
+            const maskHint = q.answerType === 'address'
+                ? 'Free-form address answer. Optional input mask, for example ### ## Street Name.'
+                : 'Optional input mask shown while answering, for example (###) ###-####.';
+            editorBox.appendChild(field('Input mask', maskIn, maskHint));
+        } else if (q.answerType === 'truefalse') {
             editorBox.appendChild(el('p', 'field-hint', 'Answers: Yes / No.'));
         } else if (q.answerType === 'multiplechoice') {
             const optLabel = el('span', 'field-label', 'Answer options');
             editorBox.appendChild(optLabel);
             const optsBox = el('div', 'opt-list');
-            (q.options && q.options.length ? q.options : [{ value: '', label: '' }]).forEach(function (opt) {
+            (q.options && q.options.length ? q.options : [{ value: '', label: '' }]).forEach(function (opt, optIdx) {
                 const row = el('div', 'opt-row');
                 const valIn = input({ value: opt.value || '', placeholder: 'value' });
                 valIn.classList.add('opt-value', 'input');
@@ -2112,7 +2143,7 @@ function quickIntelPanel(ctx) {
                 labIn.classList.add('opt-label', 'input');
                 const rm = btn('', 'btn-ghost btn-sm', 'x');
                 rm.title = 'Remove option';
-                rm.addEventListener('click', function () { syncQuestion(); q.options = q.options.filter(function (o) { return o !== opt; }); renderEditor(); });
+                rm.addEventListener('click', function () { syncQuestion(); q.options = q.options.filter(function (o, idx) { return idx !== optIdx; }); renderEditor(); });
                 row.appendChild(valIn);
                 row.appendChild(labIn);
                 row.appendChild(rm);
@@ -2156,7 +2187,7 @@ function quickIntelPanel(ctx) {
         const addBtn = btn('Add question', 'btn-primary btn-sm', 'plus');
         addBtn.addEventListener('click', function () {
             syncQuestion();
-            state.questions.push({ id: tmpId('rq'), key: 'question_' + (state.questions.length + 1), text: '', answerType: 'truefalse', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] });
+            state.questions.push({ id: tmpId('rq'), key: 'question_' + (state.questions.length + 1), text: '', answerType: 'truefalse', mask: '', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] });
             qSel = state.questions.length - 1;
             renderQuestions();
             p.setDirty(true);
@@ -2634,10 +2665,11 @@ function tenCodesPanel(ctx) {
     const p = frame(ctx, { title: '10-Codes', desc: 'Codes used on the radio.', icon: 'hash' }, {
         onSave: async function () { await saveCollection(ctx, 'tenCodes', editor.read()); }
     });
-    p.body.appendChild(card(hint('Import or export the whole list as JSON or CSV. CSV uses two columns: code, meaning. Importing replaces the current list after validation. Use Auto sort to order codes numerically and Refresh to clear the search filter.')));
+    p.body.appendChild(card(hint('Starts with the default 10-code list. Add codes one line at a time with Quick add (for example "10-4 Acknowledged" or "10-4: Acknowledged"), reorder rows with the arrow buttons, or import/export the whole list as JSON or CSV (columns: code, meaning). Importing replaces the current list after validation. Use Auto sort to order codes numerically and Refresh to clear the search filter.')));
     const editor = listEditor({
         items: ctx.admin.tenCodes || [],
         addLabel: 'Add code',
+        reorder: true,
         fields: [
             { key: 'code', label: 'Code', placeholder: '10-4' },
             { key: 'meaning', label: 'Meaning', placeholder: 'Acknowledged' }
@@ -2645,6 +2677,46 @@ function tenCodesPanel(ctx) {
     });
     const search = searchBar('Search 10-codes');
     const applySearch = wireListSearch(editor.el, search.input);
+    // 单行快速添加：支持 "10-4 Acknowledged" 或 "10-4: Acknowledged"
+    const quickRow = el('div', 'toolbar-row');
+    const quickIn = input({ placeholder: 'Quick add: 10-4 Acknowledged or 10-4: Acknowledged' });
+    quickIn.classList.add('tc-quick-input');
+    const quickBtn = btn('Quick add', 'btn-primary btn-sm', 'plus');
+    function quickAdd() {
+        const raw = quickIn.value.trim();
+        if (!raw) { return; }
+        let code = raw;
+        let meaning = '';
+        const colon = raw.match(/^([^\s:]+)\s*:\s*(.*)$/);
+        if (colon) {
+            code = colon[1];
+            meaning = colon[2];
+        } else {
+            const sp = raw.match(/^(\S+)\s+(.*)$/);
+            if (sp) { code = sp[1]; meaning = sp[2]; }
+        }
+        code = code.trim().slice(0, 12);
+        meaning = meaning.trim().slice(0, 80);
+        if (!code) { return; }
+        const items = editor.read();
+        if (items.length >= 300) { ctx.toast('Too many codes — the limit is 300', 'error'); return; }
+        const lower = code.toLowerCase();
+        if (items.some(function (it) { return String(it.code || '').trim().toLowerCase() === lower; })) {
+            ctx.toast('Code ' + code + ' already exists', 'error');
+            return;
+        }
+        items.push({ code: code, meaning: meaning });
+        editor.set(items);
+        quickIn.value = '';
+        applySearch();
+        p.setDirty(true);
+        ctx.toast('Added ' + code + ' — save to apply');
+    }
+    quickBtn.addEventListener('click', quickAdd);
+    quickIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); quickAdd(); } });
+    quickRow.appendChild(quickIn);
+    quickRow.appendChild(quickBtn);
+    p.body.appendChild(quickRow);
     const row = el('div', 'toolbar-row');
     row.appendChild(search.el);
     const sortBtn = btn('Auto sort', 'btn-ghost btn-sm', 'sort');
@@ -3380,7 +3452,7 @@ function wipePanel(ctx) {
     const p = frame(ctx, { title: 'Wipe records', desc: 'Remove records, codes and audit logs.', icon: 'trash' }, { readOnly: true });
     p.body.appendChild(card(hint('Choose exactly what to remove. This cannot be undone and is logged. Account and configuration data are not touched.')));
 
-    // 按记录类型清空：Sonoran 的记录删库面板会列出 10 类记录
+    // 按记录类型清空：记录删库面板会列出 10 类记录
     const RECORD_TYPES = [
         { key: 'civilians', label: 'Civilians' },
         { key: 'dispatchCalls', label: 'Dispatch calls' },

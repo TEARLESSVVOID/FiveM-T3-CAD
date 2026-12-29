@@ -301,6 +301,40 @@ export function playSample(url, tone, volume) {
     playTone(tone, volume);
 }
 
+// 通知音效试听：按模式播放提示音（tone）与语音（voice）；both 先播提示音，结束后接语音
+export function playEventSample(url, tone, voiceUrl, mode, volume) {
+    const v = typeof volume === 'number' ? Math.max(0, Math.min(1, volume)) : 0.6;
+    const toneUrl = String(url || '').trim();
+    const voice = String(voiceUrl || '').trim();
+    function playVoice() {
+        if (!voice) { playSample(toneUrl, tone, v); return; }
+        try {
+            const audio = new Audio(voice);
+            audio.volume = v;
+            const fallback = function () { playTone(tone, v); };
+            audio.addEventListener('error', fallback, { once: true });
+            const pr = audio.play();
+            if (pr && typeof pr.catch === 'function') { pr.catch(fallback); }
+        } catch (err) { playTone(tone, v); }
+    }
+    if (mode === 'voice') { playVoice(); return; }
+    if (mode === 'both' && voice) {
+        if (!toneUrl) { playVoice(); return; }
+        try {
+            const audio = new Audio(toneUrl);
+            audio.volume = v;
+            let moved = false;
+            const next = function () { if (moved) { return; } moved = true; playVoice(); };
+            audio.addEventListener('ended', next, { once: true });
+            audio.addEventListener('error', next, { once: true });
+            const pr = audio.play();
+            if (pr && typeof pr.catch === 'function') { pr.catch(next); }
+        } catch (err) { playVoice(); }
+        return;
+    }
+    playSample(toneUrl, tone, v);
+}
+
 // 确认弹窗：可选要求输入指定文字才允许确认，危险操作使用红色按钮
 export function confirmDialog(opts) {
     const o = opts || {};

@@ -34,7 +34,7 @@ const PORTAL_DEFAULTS = {
     customDomain: ''
 };
 
-// 社区信息默认值：与 Sonoran 后台社区信息页字段保持一致
+// 社区信息默认值
 const COMMUNITY_DEFAULTS = {
     id: 't3-community',
     name: 'San Diego',
@@ -44,7 +44,7 @@ const COMMUNITY_DEFAULTS = {
     showWebsite: false,
     discord: '',
     showDiscord: false,
-    voiceKeyword: 'sonoran'
+    voiceKeyword: 'cad'
 };
 
 // 门户默认部门：管理员可在 Admin 页面增删改，游戏侧 /dept 同步校验
@@ -310,6 +310,10 @@ const MIME = {
     '.ico':  'image/x-icon',
     '.mp4':  'video/mp4',
     '.webm': 'video/webm',
+    '.mp3':  'audio/mpeg',
+    '.wav':  'audio/wav',
+    '.ogg':  'audio/ogg',
+    '.m4a':  'audio/mp4',
     '.woff': 'font/woff',
     '.woff2': 'font/woff2',
     '.ttf':  'font/ttf',

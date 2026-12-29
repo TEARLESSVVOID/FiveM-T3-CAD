@@ -2044,6 +2044,11 @@ a.btn {
     gap: 8px;
 }
 
+.tc-quick-input {
+    flex: 1;
+    min-width: 220px;
+}
+
 .menu-wrap {
     position: relative;
     display: inline-flex;

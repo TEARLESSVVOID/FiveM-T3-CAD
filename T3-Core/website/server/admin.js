@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const RAPID_QUESTIONS = require('./rapidDefaults');
 
 const LOG_LIMIT = 400;
 const ASSIGNABLE_ROLES = ['admin', 'moderator', 'dispatcher'];
@@ -31,10 +32,10 @@ const WIPE_TARGETS = ['recordTemplates', 'penalCodes', 'tenCodes', 'addresses', 
 // 记录料库类型：清空记录与索引统计按这些键遍历
 const RECORD_KEYS = ['civilians', 'dispatchCalls', 'emergencyCalls', 'arrests', 'bolos', 'warrants', 'generalCitations', 'vehicleCitations', 'vehicleRegistrations', 'licenses'];
 const ACCOUNT_STATUSES = ['active', 'suspended', 'banned'];
-const ANSWER_TYPES = ['text', 'number', 'truefalse', 'multiplechoice'];
+const ANSWER_TYPES = ['text', 'number', 'address', 'truefalse', 'multiplechoice'];
 const AUTOMATION_TRIGGERS = ['created', 'saved'];
 const AUTOMATION_OPS = ['equals', 'not_equals', 'contains', 'empty', 'not_empty'];
-// 通知音效事件与默认合成提示音（与 Sonoran 后台一致的 14 个事件）
+// 通知音效事件与默认合成提示音（14 个事件）
 const SOUND_EVENT_KEYS = ['call_assigned', 'call_removed', 'call_priority', 'dispatch_update', 'call_closed', 'dispatch_note', 'new_call', 'emergency_call', 'unit_message', 'unit_emergency', 'signal_activated', 'signal_cleared', 'status_updated', 'timer_expired'];
 const SOUND_EVENT_TONES = {
     call_assigned: 'chime', call_removed: 'ping', call_priority: 'beep', dispatch_update: 'ping',
@@ -42,7 +43,84 @@ const SOUND_EVENT_TONES = {
     unit_message: 'ping', unit_emergency: 'alert', signal_activated: 'beep', signal_cleared: 'beep',
     status_updated: 'ping', timer_expired: 'chime'
 };
-const DATA_VERSION = 2;
+// 事件与内置音频文件的对应关系：音效位于 media/audio/notifications/{tone,voice}/<file>.mp3
+const SOUND_EVENT_FILES = {
+    call_assigned: 'callAssigned', call_removed: 'callRemoved', call_priority: 'callPriority',
+    dispatch_update: 'callEdit', call_closed: 'callClose', dispatch_note: 'dispatchNote',
+    new_call: 'callOpen', emergency_call: 'emergencyCall', unit_message: 'chat',
+    unit_emergency: 'panic', signal_activated: 'signal', signal_cleared: 'signalClear',
+    status_updated: 'statusChange', timer_expired: 'timer'
+};
+// 每个事件的默认播放模式（tone 提示音 / voice 语音 / both 先提示音后语音）
+const SOUND_EVENT_MODES = {
+    call_assigned: 'both', call_removed: 'both', call_priority: 'both', dispatch_update: 'tone',
+    call_closed: 'both', dispatch_note: 'tone', new_call: 'both', emergency_call: 'both',
+    unit_message: 'tone', unit_emergency: 'both', signal_activated: 'both', signal_cleared: 'both',
+    status_updated: 'tone', timer_expired: 'both'
+};
+const SOUND_MODES = ['tone', 'voice', 'both'];
+const SOUND_MEDIA_BASE = '/media/audio/notifications';
+const DATA_VERSION = 3;
+// 旧版默认数据指纹：仅当现有内容仍是初始默认值时，升级为新的默认集合
+const LEGACY_TEN_CODE_IDS = ['10-4', '10-20', '10-22', '10-50', '10-97', '10-99'];
+const LEGACY_RAPID_KEYS = ['aed', 'age', 'sex', 'conscious', 'breathing', 'bleeding', 'aicd', 'allergies', 'medications', 'pain'];
+const LEGACY_SOUNDBOARD_FILES = { 'Dispatch Beep': 'statusChange', 'Attention': 'emergencyCall', 'Chime': 'signalClear', 'Ping': 'chat' };
+// 默认 10 代码列表
+const DEFAULT_TEN_CODES = [
+    ['10-10', 'Fight In Progress'],
+    ['10-11', 'Dog Case'],
+    ['10-15', 'Civil Disturbance'],
+    ['10-16', 'Domestic Problem'],
+    ['10-17', 'Meet Complainant'],
+    ['10-25', 'Report in Person (Meet)'],
+    ['10-31', 'Crime in Progress'],
+    ['10-32', 'Man with Gun'],
+    ['10-33', 'Emergency'],
+    ['10-34', 'Riot'],
+    ['10-35', 'Major Crime Alert'],
+    ['10-37', 'Suspicious Vehicle'],
+    ['10-45', 'Animal Carcass'],
+    ['10-46', 'Assist Motorist'],
+    ['10-52', 'Ambulance Needed'],
+    ['10-55', 'Intoxicated Driver'],
+    ['10-56', 'Intoxicated Pedestrian'],
+    ['10-57', 'Hit and Run'],
+    ['10-59', 'Escort'],
+    ['10-70', 'Fire Alarm'],
+    ['10-73', 'Smoke Report'],
+    ['10-80', 'Chase in Progress'],
+    ['10-89', 'Bomb Threat'],
+    ['10-90', 'Bank Alarm'],
+    ['10-91', 'Pick Up Prisoner / Subject'],
+    ['10-92', 'Improperly Parked Vehicle'],
+    ['10-94', 'Street Racing'],
+    ['10-96', 'Mental Subject'],
+    ['10-98', 'Prison / Jail Break']
+];
+
+function soundFileUrl(key, kind) {
+    const file = SOUND_EVENT_FILES[key];
+    return file ? SOUND_MEDIA_BASE + '/' + kind + '/' + file + '.mp3' : '';
+}
+
+function defaultTenCodes() {
+    return DEFAULT_TEN_CODES.map(function (pair) {
+        return { id: uid('tc'), code: pair[0], meaning: pair[1] };
+    });
+}
+
+function defaultRapidQuestions() {
+    return RAPID_QUESTIONS.map(function (q) {
+        return {
+            id: uid('rq'),
+            key: q.key,
+            text: q.text,
+            answerType: q.answerType,
+            mask: q.mask || '',
+            options: (q.options || []).map(function (o) { return { value: o.value, label: o.label }; })
+        };
+    });
+}
 
 function uid(prefix) {
     return prefix + '_' + crypto.randomBytes(4).toString('hex');
@@ -93,7 +171,7 @@ function monthKey() {
 function defaultSoundEvents() {
     const out = {};
     SOUND_EVENT_KEYS.forEach(function (k) {
-        out[k] = { url: '', tone: SOUND_EVENT_TONES[k] || 'chime' };
+        out[k] = { url: soundFileUrl(k, 'tone'), tone: SOUND_EVENT_TONES[k] || 'chime', mode: SOUND_EVENT_MODES[k] || 'tone' };
     });
     return out;
 }
@@ -223,28 +301,17 @@ function seedData() {
             { id: uid('srv'), name: 'Main server', description: 'Default server description', connectUrl: '', enabled: true }
         ],
         soundboard: [
-            { id: uid('sb'), label: 'Dispatch Beep', tone: 'beep', url: '', color: '#5f7ea8', icon: 'broadcast' },
-            { id: uid('sb'), label: 'Attention', tone: 'alert', url: '', color: '#b0603f', icon: 'alert' },
-            { id: uid('sb'), label: 'Chime', tone: 'chime', url: '', color: '#a89a5f', icon: 'bell' },
-            { id: uid('sb'), label: 'Ping', tone: 'ping', url: '', color: '#5f9c82', icon: 'volume' }
+            { id: uid('sb'), label: 'Dispatch Beep', tone: 'beep', url: SOUND_MEDIA_BASE + '/tone/statusChange.mp3', color: '#5f7ea8', icon: 'broadcast' },
+            { id: uid('sb'), label: 'Attention', tone: 'alert', url: SOUND_MEDIA_BASE + '/tone/emergencyCall.mp3', color: '#b0603f', icon: 'alert' },
+            { id: uid('sb'), label: 'Chime', tone: 'chime', url: SOUND_MEDIA_BASE + '/tone/signalClear.mp3', color: '#a89a5f', icon: 'bell' },
+            { id: uid('sb'), label: 'Ping', tone: 'ping', url: SOUND_MEDIA_BASE + '/tone/chat.mp3', color: '#5f9c82', icon: 'volume' }
         ],
         quickIntel: [
             { id: uid('qi'), label: 'Traffic stop', text: 'Unit out on a traffic stop. Plate and location to follow.' },
             { id: uid('qi'), label: 'Backup request', text: 'Requesting additional units to my location, code 3.' }
         ],
         rapidIq: {
-            questions: [
-                { id: uid('rq'), key: 'aed', text: 'Is there a defibrillator (AED) available?', answerType: 'truefalse', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] },
-                { id: uid('rq'), key: 'age', text: 'What is the patient\'s age?', answerType: 'number', options: [] },
-                { id: uid('rq'), key: 'sex', text: 'What is the patient\'s sex?', answerType: 'multiplechoice', options: [{ value: 'male', label: 'Male' }, { value: 'female', label: 'Female' }, { value: 'other', label: 'Other' }] },
-                { id: uid('rq'), key: 'conscious', text: 'Is the patient conscious?', answerType: 'truefalse', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] },
-                { id: uid('rq'), key: 'breathing', text: 'Is the patient breathing?', answerType: 'truefalse', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] },
-                { id: uid('rq'), key: 'bleeding', text: 'Is there severe bleeding?', answerType: 'truefalse', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] },
-                { id: uid('rq'), key: 'aicd', text: 'Does the patient have an AICD?', answerType: 'truefalse', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] },
-                { id: uid('rq'), key: 'allergies', text: 'Does the patient have any known allergies?', answerType: 'text', options: [] },
-                { id: uid('rq'), key: 'medications', text: 'What medications is the patient taking?', answerType: 'text', options: [] },
-                { id: uid('rq'), key: 'pain', text: 'Rate the patient\'s pain level (0-10).', answerType: 'number', options: [] }
-            ],
+            questions: defaultRapidQuestions(),
             defaultPaths: [
                 { id: uid('rp'), label: 'Medical — unconscious', value: 'aed,conscious,breathing' },
                 { id: uid('rp'), label: 'Trauma — bleeding', value: 'bleeding,age,sex' }
@@ -257,14 +324,7 @@ function seedData() {
                 { id: uid('rp'), label: 'Primary survey', value: 'aed → conscious → breathing → bleeding' }
             ]
         },
-        tenCodes: [
-            { id: uid('tc'), code: '10-4', meaning: 'Acknowledged' },
-            { id: uid('tc'), code: '10-20', meaning: 'Location' },
-            { id: uid('tc'), code: '10-22', meaning: 'Disregard' },
-            { id: uid('tc'), code: '10-50', meaning: 'Traffic collision' },
-            { id: uid('tc'), code: '10-97', meaning: 'Arrived on scene' },
-            { id: uid('tc'), code: '10-99', meaning: 'Wanted or stolen' }
-        ],
+        tenCodes: defaultTenCodes(),
         chargeTypes: ['Misdemeanor', 'Felony', 'Infraction', 'Warning'],
         bondTypes: ['Citation Release', 'Recognizance Release', 'Cash Bail', 'Surety Bond', 'Property Bond', 'Federal Bail Bond', 'Immigration Bail Bond', 'No Bail'],
         penalCodes: [
@@ -390,7 +450,9 @@ const CLEANERS = {
             if (typeof raw === 'string') { raw = { url: '', tone: raw }; }
             const item = raw && typeof raw === 'object' ? raw : {};
             const tone = TONES.indexOf(item.tone) >= 0 && item.tone !== 'none' ? item.tone : (SOUND_EVENT_TONES[k] || 'chime');
-            events[k] = { url: audioUrl(item.url, 420000), tone: tone };
+            const mode = SOUND_MODES.indexOf(item.mode) >= 0 ? item.mode : (SOUND_EVENT_MODES[k] || 'tone');
+            // 未指定音频时默认使用随站点内置的提示音
+            events[k] = { url: audioUrl(item.url, 420000) || soundFileUrl(k, 'tone'), tone: tone, mode: mode };
         });
         return {
             enabled: v.enabled !== false,
@@ -639,13 +701,15 @@ const CLEANERS = {
             const type = ANSWER_TYPES.indexOf(item.answerType) >= 0 ? item.answerType : 'truefalse';
             let options = optionList(item.options);
             if (type === 'truefalse') { options = [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]; }
-            else if (type === 'text' || type === 'number') { options = []; }
+            else if (type === 'text' || type === 'number' || type === 'address') { options = []; }
             const key = text(item.key, 40).replace(/[^a-zA-Z0-9_]/g, '_').toLowerCase();
+            const mask = type === 'multiplechoice' || type === 'truefalse' ? '' : text(item.mask, 40);
             return {
                 id: text(item.id, 20) || uid('rq'),
                 key: key || uid('q'),
                 text: multiline(item.text, 240),
                 answerType: type,
+                mask: mask,
                 options: options
             };
         }).filter(function (q) { return q.text || q.key; });
@@ -825,6 +889,31 @@ module.exports = function createAdmin(filePath, onExternalChange) {
         fs.unwatchFile(filePath);
     }
 
+    // 仅当集合仍是旧版初始默认内容时替换，保留用户自定义数据
+    function upgradeLegacyDefaults(data) {
+        if (Array.isArray(data.tenCodes) && data.tenCodes.length) {
+            const codes = data.tenCodes.map(function (it) { return it && it.code; }).sort();
+            const legacy = LEGACY_TEN_CODE_IDS.slice().sort();
+            if (codes.length === legacy.length && codes.every(function (c, i) { return c === legacy[i]; })) {
+                data.tenCodes = defaultTenCodes();
+            }
+        }
+        if (data.rapidIq && Array.isArray(data.rapidIq.questions) && data.rapidIq.questions.length) {
+            const keys = data.rapidIq.questions.map(function (q) { return q && q.key; }).join(',');
+            if (keys === LEGACY_RAPID_KEYS.join(',')) {
+                data.rapidIq = Object.assign({}, data.rapidIq, { questions: defaultRapidQuestions() });
+            }
+        }
+        if (Array.isArray(data.soundboard)) {
+            data.soundboard = data.soundboard.map(function (it) {
+                if (it && !it.url && LEGACY_SOUNDBOARD_FILES[it.label]) {
+                    return Object.assign({}, it, { url: SOUND_MEDIA_BASE + '/tone/' + LEGACY_SOUNDBOARD_FILES[it.label] + '.mp3' });
+                }
+                return it;
+            });
+        }
+    }
+
     function ensure() {
         if (data) { return data; }
         try {
@@ -848,6 +937,8 @@ module.exports = function createAdmin(filePath, onExternalChange) {
         }
         // 数据版本迁移：旧集合结构按新清洗规则升级，账户/密钥补齐新字段
         if (data.version !== DATA_VERSION) {
+            // v2 → v3：仍是旧默认内容的 10 代码/RapidIQ/音效面板升级为新的默认值
+            upgradeLegacyDefaults(data);
             COLLECTIONS.forEach(function (name) {
                 if (CLEANERS[name]) { data[name] = CLEANERS[name](data[name]); }
             });
