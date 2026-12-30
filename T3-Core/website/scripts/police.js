@@ -12,8 +12,6 @@ const SESSION_KEY = 't3_police_session';
 const ALERTS_KEY = 't3_police_alerts';
 const QRETURNS_KEY = 't3_police_qreturns';
 const TXLOG_KEY = 't3_police_txlog';
-const INBOX_KEY = 't3_police_inbox';
-const REPORTS_KEY = 't3_police_reports';
 
 /* ============================================================
    基础工具
@@ -56,9 +54,7 @@ const NAV_ICONS = {
     reports: svg('<path d="M7 3.5h7l4 4V20a.5.5 0 01-.5.5h-10A.5.5 0 017 20V4a.5.5 0 01.5-.5z"/><path d="M14 3.5V8h4M9.5 12.5h5M9.5 16h5"/>'),
     alerts: svg('<path d="M12 4l9 15.5H3z"/><path d="M12 10v4"/><circle cx="12" cy="16.6" r=".6" fill="currentColor"/>'),
     laws: svg('<path d="M12 4v16M5 7.5h14M7 7.5v4.2a2.5 2.5 0 005 0V7.5M12 7.5v4.2a2.5 2.5 0 005 0V7.5M5 7.5l-1.5 3M19 7.5l1.5 3M8.5 20h7"/>'),
-    log: svg('<path d="M4 6h16M4 12h16M4 18h10"/>'),
-    history: svg('<path d="M4 5v4h4"/><path d="M4.6 9A8.2 8.2 0 1112 20"/><path d="M12 8v4.2l2.8 1.8"/>'),
-    messages: svg('<rect x="3.5" y="5.5" width="17" height="13" rx="1"/><path d="M4 6.5l8 6 8-6"/>')
+    log: svg('<path d="M4 6h16M4 12h16M4 18h10"/>')
 };
 
 /* ============================================================
@@ -77,9 +73,6 @@ const state = {
     txlog: [],
     recordTab: 'person',
     recordResult: null,
-    inbox: [],
-    msgSel: '',
-    reports: [],
     map: null,
     mapReady: false,
     mapOverlays: { postals: false, stations: true, traffic: true },
@@ -209,8 +202,6 @@ function loadLocalData() {
     state.alerts = alerts;
     state.qreturns = readJson(QRETURNS_KEY, []) || [];
     state.txlog = readJson(TXLOG_KEY, []) || [];
-    state.inbox = readJson(INBOX_KEY, []) || [];
-    state.reports = readJson(REPORTS_KEY, []) || [];
 }
 
 function ensureSessionUnit() {
@@ -324,7 +315,7 @@ function actor() { return state.unitId || 'MDT'; }
 /* ============================================================
    顶栏 / 导航 / 底栏
    ============================================================ */
-const SECTION_TITLES = { calls: 'Calls', units: 'Units', history: 'Call History', map: 'Map', records: 'Records', reports: 'Reports', alerts: 'Alerts', messages: 'Messages', laws: 'Laws', log: 'Log' };
+const SECTION_TITLES = { calls: 'Calls', units: 'Units', map: 'Map', records: 'Records', reports: 'Reports', alerts: 'Alerts', laws: 'Laws', log: 'Log' };
 
 const MENU_DEFS = {
     file: [
@@ -338,13 +329,11 @@ const MENU_DEFS = {
     view: [
         { label: 'Calls', act: 'go:calls' },
         { label: 'Units', act: 'go:units' },
-        { label: 'Call History', act: 'go:history' },
         { label: 'Map', act: 'go:map' },
         { sep: true },
         { label: 'Records', act: 'go:records' },
         { label: 'Reports', act: 'go:reports' },
         { label: 'Alerts', act: 'go:alerts' },
-        { label: 'Messages', act: 'go:messages' },
         { label: 'Laws', act: 'go:laws' },
         { label: 'Log', act: 'go:log' }
     ],
@@ -357,8 +346,6 @@ const MENU_DEFS = {
     ],
     tools: [
         { label: 'New call…', act: 'newcall' },
-        { label: 'Edit call…', act: 'editcall' },
-        { label: 'Generate case number', act: 'casenum' },
         { label: 'Raise PANIC…', act: 'panic' },
         { sep: true },
         { label: 'Display my call', act: 'mycall' },
@@ -372,12 +359,10 @@ const MENU_DEFS = {
 const NAV = [
     { id: 'calls', label: 'Calls', icon: 'calls' },
     { id: 'units', label: 'Units', icon: 'units' },
-    { id: 'history', label: 'History', icon: 'history' },
     { id: 'map', label: 'Map', icon: 'map' },
     { id: 'records', label: 'Records', icon: 'records' },
     { id: 'reports', label: 'Reports', icon: 'reports' },
     { id: 'alerts', label: 'Alerts', icon: 'alerts' },
-    { id: 'messages', label: 'Msgs', icon: 'messages' },
     { id: 'laws', label: 'Laws', icon: 'laws' },
     { id: 'log', label: 'Log', icon: 'log' }
 ];
@@ -385,18 +370,12 @@ const NAV = [
 function renderNav() {
     const openCount = openCalls().length;
     $('navBar').innerHTML = NAV.map(function (n) {
-        let badge = '';
-        if (n.id === 'calls' && openCount) { badge = '<span class="md-nav-count">' + openCount + '</span>'; }
-        if (n.id === 'messages' && state.inbox.length) { badge = '<span class="md-nav-count is-msg">' + state.inbox.length + '</span>'; }
+        const badge = n.id === 'calls' && openCount ? '<span class="md-nav-count">' + openCount + '</span>' : '';
         return '<button type="button" class="' + (state.section === n.id ? 'is-active' : '') + '" data-nav="' + n.id + '" title="' + n.label + '">'
             + NAV_ICONS[n.icon] + '<span>' + n.label + '</span>' + badge + '</button>';
     }).join('');
     $('navBar').querySelectorAll('[data-nav]').forEach(function (b) {
-        b.addEventListener('click', function () {
-            state.section = b.dataset.nav;
-            if (state.section === 'messages') { state.inbox = readJson(INBOX_KEY, []) || []; }
-            renderAll();
-        });
+        b.addEventListener('click', function () { state.section = b.dataset.nav; renderAll(); });
     });
 }
 
@@ -444,11 +423,9 @@ function renderView() {
     const root = $('viewRoot');
     if (state.section === 'calls') { renderCallsView(root); }
     else if (state.section === 'units') { renderUnitsView(root); }
-    else if (state.section === 'history') { renderHistoryView(root); }
     else if (state.section === 'records') { renderRecordsView(root); }
     else if (state.section === 'reports') { renderReportsView(root); }
     else if (state.section === 'alerts') { renderAlertsView(root); }
-    else if (state.section === 'messages') { renderMessagesView(root); }
     else if (state.section === 'laws') { renderLawsView(root); }
     else if (state.section === 'log') { renderLogView(root); }
 }
@@ -527,7 +504,6 @@ function detailHtml(ev) {
         + (ev.caseNumber ? '<span class="md-pill is-blue">' + esc(ev.caseNumber) + '</span>' : '') + '</div>'
         + '<div class="md-detail-type">' + esc(callType(ev)) + '</div>'
         + '<div class="md-detail-addr">' + esc(callAddr(ev)) + ' · open ' + esc(ageStr(ev)) + '</div>'
-        + (ev.notes ? '<div class="md-detail-note">NOTES: ' + esc(ev.notes) + '</div>' : '')
         + '</div>'
         + '<div class="md-actions">'
         + (mine ? '<button type="button" class="md-btn is-primary" disabled>On this call</button>' : '<button type="button" class="md-btn is-primary" data-dact="assign">Assign self</button>')
@@ -535,8 +511,6 @@ function detailHtml(ev) {
         + '<button type="button" class="md-btn" data-dact="onscene"' + (canAct ? '' : ' disabled') + '>On scene</button>'
         + '<button type="button" class="md-btn" data-dact="clear"' + (canAct ? '' : ' disabled') + '>Clear (10-8)</button>'
         + '<button type="button" class="md-btn" data-dact="dispo">Disposition…</button>'
-        + '<button type="button" class="md-btn" data-dact="case">' + (ev.caseNumber ? 'Case #' : 'Generate case #') + '</button>'
-        + '<button type="button" class="md-btn" data-dact="edit">Edit…</button>'
         + '<button type="button" class="md-btn is-quiet" data-dact="primary">Make primary unit</button>'
         + '</div>'
         + '<div class="md-facts">'
@@ -578,8 +552,6 @@ function handleDetailAction(act, ev) {
     if (act === 'assign') { assignSelf(ev); return; }
     if (act === 'primary') { makePrimary(ev); return; }
     if (act === 'dispo') { openDispositionModal(ev); return; }
-    if (act === 'case') { generateCaseNumber(ev); return; }
-    if (act === 'edit') { openEditCallModal(ev); return; }
     if (act === 'enroute' || act === 'onscene' || act === 'clear') {
         const u = myUnit();
         if (!u || u.event !== ev.number) { toast('Assign yourself to this call first', 'alert'); return; }
@@ -925,107 +897,6 @@ function submitTrs() {
 }
 
 /* ============================================================
-   History / Messages 视图
-   ============================================================ */
-function renderHistoryView(root) {
-    const all = state.events.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
-    const rows = all.length ? all.map(function (ev) {
-        const st = callStatusText(ev);
-        const units = unitsOnEvent(ev).map(function (u) { return u.unit; }).join(', ');
-        return '<tr data-hist="' + esc(ev.id) + '" style="cursor:pointer">'
-            + '<td class="is-mono is-strong">' + esc(ev.number || '—') + '</td>'
-            + '<td>' + esc(callType(ev)) + '</td>'
-            + '<td class="is-trunc">' + esc(callAddr(ev)) + '</td>'
-            + '<td><span class="md-prio is-' + prioOf(ev) + '">P' + prioOf(ev) + '</span></td>'
-            + '<td><span class="md-pill ' + st.cls + '">' + esc(st.label) + '</span></td>'
-            + '<td class="is-muted">' + esc(units || '—') + '</td>'
-            + '<td class="is-mono is-muted">' + esc(ev.caseNumber || '—') + '</td>'
-            + '<td class="is-mono is-muted">' + esc((ev.time || clockOf(ev.createdAt)) + ' ' + dateOf(ev.createdAt)) + '</td></tr>';
-    }).join('') : '<tr><td colspan="8" class="md-empty">No calls recorded.</td></tr>';
-    const closed = all.filter(function (e) { return String(e.status || '').toUpperCase() === 'CLOSED'; }).length;
-    root.innerHTML = '<div class="md-ulist-head"><div><h2>Call History</h2><p>' + all.length + ' calls · ' + closed + ' closed · click a row to open the call</p></div></div>'
-        + '<section class="md-card"><table class="md-table"><thead><tr><th>Call#</th><th>Nature</th><th>Location</th><th>Pr.</th><th>Status</th><th>Units</th><th>Case #</th><th>Created</th></tr></thead><tbody>' + rows + '</tbody></table></section>';
-    root.querySelectorAll('[data-hist]').forEach(function (row) {
-        row.addEventListener('click', function () {
-            state.selectedCallId = row.dataset.hist;
-            state.section = 'calls';
-            renderAll();
-        });
-    });
-}
-
-function renderMessagesView(root) {
-    state.inbox = readJson(INBOX_KEY, []) || [];
-    const inbox = state.inbox;
-    if (state.msgSel && !inbox.some(function (m) { return m.id === state.msgSel; })) { state.msgSel = ''; }
-    const sel = inbox.find(function (m) { return m.id === state.msgSel; }) || null;
-    const rows = inbox.length ? inbox.map(function (m) {
-        return '<div class="md-return-row' + (m.id === state.msgSel ? ' is-selected' : '') + '" data-msg="' + esc(m.id) + '">'
-            + '<span class="md-src">' + esc(String(m.from || 'CAD').split('·')[0].trim().slice(0, 12)) + '</span>'
-            + '<b>' + esc(m.subject || '(no subject)') + '</b>'
-            + '<em>' + esc(m.received || '') + '</em></div>';
-    }).join('') : '<div class="md-empty"><b>Inbox empty</b>Messages sent from Dispatch appear here.</div>';
-    const reader = sel
-        ? '<div class="md-card-head"><div><h2>' + esc(sel.subject || '(no subject)') + '</h2><span class="md-sub">From ' + esc(sel.from || 'CAD') + ' · ' + esc(sel.received || '') + '</span></div>'
-          + '<button type="button" class="md-linkbtn is-danger" data-msg-del="' + esc(sel.id) + '">Dismiss</button></div>'
-          + '<div class="md-admin-msg"><p class="md-modal-note">' + esc(sel.subject || '') + '</p></div>'
-        : '<div class="md-empty"><b>No message selected</b>Select a message to read it.</div>';
-    root.innerHTML = '<div class="md-record" style="max-width:1000px">'
-        + '<div class="md-ulist-head"><div><h2>Messages</h2><p>' + inbox.length + ' in inbox · shared with Dispatch and other MDTs</p></div>'
-        + '<button type="button" class="md-btn is-primary is-sm" id="msgNewBtn">+ New message</button></div>'
-        + '<div class="md-split">'
-        + '<section class="md-card md-split-list"><div class="md-returns">' + rows + '</div></section>'
-        + '<section class="md-card md-split-main" id="msgReader">' + reader + '</section>'
-        + '</div>'
-        + '<section class="md-card" id="msgComposer" hidden>'
-        + '<div class="md-card-head"><h2>New message</h2><span class="md-sub" id="msgFromLbl">From ' + esc('UNIT ' + (state.unitId || 'MDT')) + '</span></div>'
-        + '<form class="md-form-row" id="msgForm" style="flex-wrap:wrap">'
-        + '<label class="md-field" style="flex:0 0 110px"><span>To</span><input class="md-input" id="msgTo" type="text" value="CAD" maxlength="24" autocomplete="off"></label>'
-        + '<label class="md-field" style="flex:1 1 200px"><span>Subject</span><input class="md-input" id="msgSubject" type="text" maxlength="60" placeholder="Subject" autocomplete="off" required></label>'
-        + '<label class="md-field" style="flex:2 1 280px"><span>Message</span><input class="md-input" id="msgBody" type="text" maxlength="160" placeholder="Message" autocomplete="off"></label>'
-        + '<button type="submit" class="md-btn is-primary">Send</button>'
-        + '</form></section>'
-        + '</div>';
-    root.querySelectorAll('[data-msg]').forEach(function (row) {
-        row.addEventListener('click', function () { state.msgSel = row.dataset.msg; renderAll(); });
-    });
-    root.querySelectorAll('[data-msg-del]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            state.inbox = state.inbox.filter(function (m) { return m.id !== btn.dataset.msgDel; });
-            writeJson(INBOX_KEY, state.inbox);
-            state.msgSel = '';
-            toast('Message dismissed');
-            renderAll();
-        });
-    });
-    $('msgNewBtn').addEventListener('click', function () {
-        $('msgComposer').hidden = false;
-        $('msgFromLbl').textContent = 'From ' + 'UNIT ' + (state.unitId || 'MDT');
-        $('msgSubject').focus();
-    });
-    $('msgForm').addEventListener('submit', function (e) {
-        e.preventDefault();
-        const subject = $('msgSubject').value.trim();
-        if (!subject) { toast('Subject is required', 'alert'); return; }
-        const body = $('msgBody').value.trim();
-        const to = $('msgTo').value.trim() || 'CAD';
-        const list = readJson(INBOX_KEY, []) || [];
-        const item = {
-            id: 'm' + Date.now(),
-            from: 'UNIT ' + (state.unitId || 'MDT') + (state.session ? ' · ' + state.session.name : ''),
-            subject: subject + (body ? ' — ' + body : ''),
-            received: dateOf() + ', ' + clockOf()
-        };
-        list.unshift(item);
-        writeJson(INBOX_KEY, list);
-        state.inbox = list;
-        logTx('MESSAGE → ' + to + ' · ' + subject + (body ? ' — ' + body : ''));
-        toast('Message sent to ' + to);
-        renderAll();
-    });
-}
-
-/* ============================================================
    Reports 视图
    ============================================================ */
 function renderReportsView(root) {
@@ -1033,51 +904,13 @@ function renderReportsView(root) {
     const cards = REPORTS.map(function (f) {
         return '<button type="button" class="md-formcard" data-report="' + f.id + '"><b>' + esc(f.title) + '</b><span>' + esc(f.desc) + '</span></button>';
     }).join('');
-    const list = state.reports.slice(0, 30);
-    const rows = list.length ? list.map(function (r) {
-        return '<tr data-rpt="' + esc(r.id) + '" style="cursor:pointer">'
-            + '<td class="is-mono is-strong">' + esc(r.number) + '</td>'
-            + '<td>' + esc(r.type) + '</td>'
-            + '<td class="is-mono">' + esc(r.callNumber || '—') + '</td>'
-            + '<td class="is-muted">' + esc(r.by || '—') + '</td>'
-            + '<td class="is-mono is-muted">' + esc(r.time) + '</td>'
-            + '<td class="is-trunc is-muted">' + esc(r.summary.length > 90 ? r.summary.slice(0, 90) + '…' : r.summary) + '</td></tr>';
-    }).join('') : '<tr><td colspan="6" class="md-empty">No reports filed yet — pick a form above.</td></tr>';
     root.innerHTML = '<div class="md-record" style="max-width:1040px">'
         + '<div class="md-ulist-head"><div><h2>Reports</h2><p>' + (ev ? 'Filing on call ' + esc(ev.number) + ' · ' + esc(callType(ev)) : 'No call selected — reports are filed to the log') + '</p></div></div>'
         + '<div class="md-grid-cards">' + cards + '</div>'
-        + '<div class="md-ulist-head" style="margin-top:6px"><div><h2 style="font-size:11.5px">Recent reports</h2></div></div>'
-        + '<section class="md-card"><table class="md-table"><thead><tr><th>Report #</th><th>Type</th><th>Call#</th><th>Filed by</th><th>Time</th><th>Summary</th></tr></thead><tbody>' + rows + '</tbody></table></section>'
         + '</div>';
     root.querySelectorAll('[data-report]').forEach(function (b) {
         b.addEventListener('click', function () { openReportForm(b.dataset.report); });
     });
-    root.querySelectorAll('[data-rpt]').forEach(function (row) {
-        row.addEventListener('click', function () {
-            const r = state.reports.find(function (x) { return x.id === row.dataset.rpt; });
-            if (r) { openReportDetail(r); }
-        });
-    });
-}
-
-function nextReportNumber() {
-    let max = 0;
-    state.reports.forEach(function (r) {
-        const m = /(\d+)/.exec(String(r.number || ''));
-        if (m) { max = Math.max(max, Number(m[1])); }
-    });
-    return 'RPT-' + String(max + 1).padStart(4, '0');
-}
-
-function openReportDetail(r) {
-    const lines = (r.fields || []).map(function (f) {
-        return '<div class="md-fact"><span>' + esc(f.label) + '</span><b>' + esc(f.value || '—') + '</b></div>';
-    }).join('');
-    openModal(r.number + ' — ' + r.type,
-        '<div class="md-fact" style="padding:4px 6px"><span>Call / filed by</span><b>' + esc((r.callNumber || '—') + ' · ' + (r.by || '—') + ' · ' + r.time) + '</b></div>'
-        + '<div class="md-result" style="margin-top:6px">' + lines + '</div>'
-        + '<div class="md-modal-foot"><button type="button" class="md-btn" id="rptClose">Close</button></div>', { wide: true });
-    $('rptClose').addEventListener('click', closeModal);
 }
 
 function openReportForm(id) {
@@ -1100,29 +933,15 @@ function openReportForm(id) {
     $('rfCancel').addEventListener('click', closeModal);
     $('reportForm').addEventListener('submit', function (e) {
         e.preventDefault();
-        const fields = def.fields.map(function (f) {
+        const summary = def.title.toUpperCase() + ' — ' + def.fields.map(function (f) {
             const el = $('rf_' + f.key);
-            return { label: f.label, value: el ? el.value.trim() : '' };
-        });
-        const summary = def.title.toUpperCase() + ' — ' + fields.filter(function (f) { return f.value; }).map(function (f) { return f.label + ': ' + f.value; }).join(' · ');
-        const report = {
-            id: 'rp' + Date.now(),
-            number: nextReportNumber(),
-            type: def.title,
-            callNumber: ev ? (ev.number || '') : '',
-            by: state.session ? (state.unitId + ' · ' + state.session.rank + ' ' + state.session.name) : actor(),
-            time: dateOf() + ' ' + clockOf(),
-            summary: summary,
-            fields: fields
-        };
-        state.reports.unshift(report);
-        if (state.reports.length > 100) { state.reports.length = 100; }
-        writeJson(REPORTS_KEY, state.reports);
-        if (ev) { addComment(ev, actor(), summary + ' [' + report.number + ']'); saveEvents(); }
-        logTx('REPORT ' + report.number + ' — ' + summary);
+            return (el && el.value.trim()) ? f.label + ': ' + el.value.trim() : '';
+        }).filter(Boolean).join(' · ');
+        if (ev) { addComment(ev, actor(), summary); saveEvents(); }
+        logTx('REPORT — ' + summary);
         closeModal();
         renderAll();
-        toast(def.title + ' ' + report.number + ' submitted' + (ev ? ' on ' + (ev.number || '') : ''));
+        toast(def.title + ' submitted' + (ev ? ' on ' + (ev.number || '') : ''));
     });
 }
 
@@ -1471,58 +1290,8 @@ function openNewCallModal() {
     });
 }
 
-function generateCaseNumber(ev) {
-    if (!ev) { return; }
-    if (ev.caseNumber) { toast('Case number: ' + ev.caseNumber); return; }
-    if (String(ev.status || '').toUpperCase() === 'CLOSED') { toast('Call is closed — case number still available', 'alert'); }
-    const digits = String(ev.number || '').replace(/\D/g, '') || String(Date.now()).slice(-7);
-    ev.caseNumber = 'CASE-' + (state.session && state.session.department ? state.session.department : 'PD') + '-' + digits;
-    addComment(ev, 'CAD', 'CASE NUMBER GENERATED: ' + ev.caseNumber);
-    saveEvents();
-    logTx('CASE # — ' + (ev.number || '') + ' → ' + ev.caseNumber);
-    renderAll();
-    toast('Case number ' + ev.caseNumber + ' generated');
-}
-
-function openEditCallModal(ev) {
-    if (!ev) { return; }
-    if (String(ev.status || '').toUpperCase() === 'CLOSED') { toast('Call is closed — cannot edit', 'alert'); return; }
-    openModal('Edit call — ' + (ev.number || ''),
-        '<form id="editCallForm">'
-        + '<div class="md-field-row"><label class="md-field"><span>Nature</span><input class="md-input" id="ecType" type="text" maxlength="48" value="' + esc(ev.type || ev.title || '') + '"></label>'
-        + '<label class="md-field" style="flex:0 0 140px"><span>Priority</span><select class="md-select" id="ecPrio"><option value="1"' + (prioOf(ev) === '1' ? ' selected' : '') + '>P1 — Emergency</option><option value="2"' + (prioOf(ev) === '2' ? ' selected' : '') + '>P2 — Urgent</option><option value="3"' + (prioOf(ev) === '3' ? ' selected' : '') + '>P3 — Routine</option></select></label></div>'
-        + '<label class="md-field"><span>Location</span><input class="md-input" id="ecLoc" type="text" value="' + esc(ev.location || '') + '"></label>'
-        + '<div class="md-field-row"><label class="md-field"><span>Cross street</span><input class="md-input" id="ecCross" type="text" value="' + esc(ev.cross || '') + '"></label>'
-        + '<label class="md-field" style="flex:0 0 120px"><span>Postal</span><input class="md-input" id="ecPostal" type="text" maxlength="6" value="' + esc(ev.postal || '') + '"></label></div>'
-        + '<label class="md-field"><span>Caller / notes</span><textarea class="md-textarea" id="ecNotes" placeholder="Caller information, hazards, suspect description…">' + esc(ev.notes || '') + '</textarea></label>'
-        + '<div class="md-modal-foot"><button type="button" class="md-btn" id="ecCancel">Cancel</button><button type="submit" class="md-btn is-primary">Save changes</button></div></form>', { wide: true });
-    $('ecCancel').addEventListener('click', closeModal);
-    $('editCallForm').addEventListener('submit', function (e) {
-        e.preventDefault();
-        const oldPrio = prioOf(ev);
-        const changes = [];
-        const newType = $('ecType').value.trim().toUpperCase();
-        if (newType && newType !== callType(ev)) { ev.type = newType; ev.title = newType; changes.push('nature → ' + newType); }
-        if ($('ecPrio').value !== oldPrio) { ev.priority = 'P' + $('ecPrio').value; changes.push('priority → P' + $('ecPrio').value); }
-        const newLoc = $('ecLoc').value.trim();
-        if (newLoc !== String(ev.location || '')) { ev.location = newLoc; changes.push('location → ' + (newLoc || '—')); }
-        if ($('ecCross').value.trim() !== String(ev.cross || '')) { ev.cross = $('ecCross').value.trim(); changes.push('cross street updated'); }
-        if ($('ecPostal').value.trim() !== String(ev.postal || '')) { ev.postal = $('ecPostal').value.trim(); changes.push('postal → ' + ($('ecPostal').value.trim() || '—')); }
-        if ($('ecNotes').value.trim() !== String(ev.notes || '')) { ev.notes = $('ecNotes').value.trim(); changes.push('notes updated'); }
-        if (changes.length) {
-            addComment(ev, actor(), 'CALL UPDATED — ' + changes.join(' · '));
-            saveEvents();
-            logTx('EDIT CALL — ' + (ev.number || '') + ': ' + changes.join('; '));
-            toast('Call updated');
-        }
-        closeModal();
-        renderAll();
-    });
-}
-
 function openDispositionModal(ev) {
     if (!ev) { return; }
-    if (String(ev.status || '').toUpperCase() === 'CLOSED') { toast('Call is already closed', 'alert'); return; }
     const list = ['Report Written', 'Citation Issued', 'Warning Issued', 'Arrest Made', 'No Action Necessary', 'Unfounded', 'False Alarm', 'Cancelled'];
     openModal('Clear with disposition — ' + (ev.number || ''),
         '<form id="dispoForm">'
@@ -1664,18 +1433,6 @@ function handleMenuAct(act) {
     if (act === 'refresh') { loadLiveData(); renderAll(); toast('Live data refreshed'); return; }
     if (act === 'hub') { window.location.href = '/'; return; }
     if (act === 'newcall') { openNewCallModal(); return; }
-    if (act === 'editcall') {
-        const ev = selectedCall() || activeCall();
-        if (!ev) { toast('Select a call first', 'alert'); return; }
-        openEditCallModal(ev);
-        return;
-    }
-    if (act === 'casenum') {
-        const ev = selectedCall() || activeCall();
-        if (!ev) { toast('Select a call first', 'alert'); return; }
-        generateCaseNumber(ev);
-        return;
-    }
     if (act === 'panic') { openPanicModal(); return; }
     if (act === 'mycall') {
         const ev = activeCall();
