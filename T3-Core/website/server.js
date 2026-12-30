@@ -50,9 +50,9 @@ const COMMUNITY_DEFAULTS = {
 // 门户默认部门：管理员可在 Admin 页面增删改，游戏侧 /dept 同步校验
 const DEPARTMENT_DEFAULTS = [
     { id: 'civilian', label: 'Civilian', role: 'General public',           color: '#8f9463', visible: true, link: '/civ' },
-    { id: 'police',   label: 'Police',   role: 'Patrol and investigations', color: '#5f7ea8', visible: true, link: '/dept/police' },
-    { id: 'fire',     label: 'Fire',     role: 'Suppression and rescue',    color: '#b0603f', visible: true, link: '/dept/fire' },
-    { id: 'ems',      label: 'EMS',      role: 'Medical response',          color: '#5f9c82', visible: true, link: '/dept/ems' },
+    { id: 'police',   label: 'Police',   role: 'Patrol and investigations', color: '#5f7ea8', visible: true, link: '/police' },
+    { id: 'fire',     label: 'Fire',     role: 'Suppression and rescue',    color: '#b0603f', visible: true, link: '/fire' },
+    { id: 'ems',      label: 'EMS',      role: 'Medical response',          color: '#5f9c82', visible: true, link: '/ems' },
     { id: 'dispatch', label: 'Dispatch', role: 'Radio coordination',        color: '#9188b8', visible: true, link: '/dispatch/prep' },
     { id: 'dmv',      label: 'DMV',      role: 'Records and licensing',     color: '#a89a5f', visible: true, link: '/dept/dmv' },
     { id: 'law',      label: 'Law',      role: 'Legal counsel',             color: '#a878a0', visible: true, link: '/dept/law' },
@@ -349,6 +349,13 @@ function resolveFile(pathname) {
     }
     if (pathname === '/civ' || pathname === '/civ/' || pathname === '/civilian' || pathname === '/civilian/') {
         return path.join(BASE_DIR, 'pages', 'civ.html');
+    }
+    // 部门终端：Police MDT 与 Fire/EMS MDT
+    if (pathname === '/police' || pathname === '/police/') {
+        return path.join(BASE_DIR, 'pages', 'police.html');
+    }
+    if (pathname === '/fire' || pathname === '/fire/' || pathname === '/ems' || pathname === '/ems/') {
+        return path.join(BASE_DIR, 'pages', 'fire-ems.html');
     }
     // 调度台：进入流程（班前准备）与控制台分为两个独立页面
     if (pathname === '/dispatch' || pathname === '/dispatch/') {

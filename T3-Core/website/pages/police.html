@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>T3-CAD Mobile Data Terminal</title>
+    <link rel="icon" href="/media/images/server-logo.webp" type="image/webp">
+    <link rel="stylesheet" href="/styles/police.css">
+</head>
+<body class="md-body">
+<div class="md-app">
+    <!-- 老式窗口标题栏 -->
+    <header class="md-titlebar">
+        <div class="md-tb-left">
+            <img src="/media/images/server-logo.webp" alt="">
+            <span id="winTitle">T3-CAD Mobile Data Terminal — [Calls]</span>
+        </div>
+        <div class="md-tb-btns" aria-hidden="true">
+            <button type="button" tabindex="-1">_</button>
+            <button type="button" tabindex="-1">□</button>
+            <button type="button" tabindex="-1">×</button>
+        </div>
+    </header>
+
+    <!-- 菜单栏 -->
+    <nav class="md-menubar" id="menuBar">
+        <button type="button" data-menu="file"><u>F</u>ile</button>
+        <button type="button" data-menu="view"><u>V</u>iew</button>
+        <button type="button" data-menu="records"><u>R</u>ecords</button>
+        <button type="button" data-menu="tools"><u>T</u>ools</button>
+        <button type="button" data-menu="help"><u>H</u>elp</button>
+        <div class="md-menudrop" id="menuDrop" hidden></div>
+    </nav>
+
+    <!-- 经典工具栏 -->
+    <div class="md-toolbar">
+        <nav class="md-nav" id="navBar" aria-label="Sections"></nav>
+    </div>
+
+    <!-- 状态 / 指令条（经典凹陷窗格） -->
+    <div class="md-top" id="topStrip">
+        <span class="md-top-mid" id="topCall"></span>
+        <span class="md-statuschip" id="topStatus"><i></i><span>Off duty</span></span>
+        <span class="md-unit" id="topUnit">Not signed in</span>
+        <span class="md-clock" id="topClock">00:00:00</span>
+        <button type="button" class="md-ghost" id="signBtn">Sign in</button>
+        <button type="button" class="md-panic" id="panicBtn" title="Raise a PANIC alert">PANIC</button>
+    </div>
+
+    <div class="md-shell">
+        <main class="md-main">
+            <div class="md-view" id="viewRoot"></div>
+            <div class="md-map" id="mapView" hidden>
+                <div class="md-map-stage" id="mapStage"></div>
+                <div class="md-map-search">
+                    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.2" cy="10.2" r="6.2" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M14.9 14.9L21 21" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>
+                    <input id="mapSearch" type="text" placeholder="Search address, unit or call" autocomplete="off" aria-label="Search the map">
+                </div>
+                <div class="md-map-tr">
+                    <button type="button" class="md-chipbtn" id="mapLayersBtn">Layers ▾</button>
+                    <div class="md-layers-pop" id="mapLayersPop" hidden>
+                        <div class="md-layers-title">Map layers</div>
+                        <div id="mapOverlayList"></div>
+                    </div>
+                </div>
+                <div class="md-map-zoom">
+                    <button type="button" data-mapzoom="in" title="Zoom in" aria-label="Zoom in">+</button>
+                    <button type="button" data-mapzoom="out" title="Zoom out" aria-label="Zoom out">−</button>
+                </div>
+                <div class="md-map-foot">
+                    <span id="mapFoot">No location</span>
+                    <button type="button" class="md-map-locate" id="mapLocate" title="Center on my unit">Center on my unit</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <footer class="md-foot">
+        <span class="md-foot-conn"><i class="md-dot"></i> Connected</span>
+        <span id="footCall">No active call</span>
+        <span class="md-grow"></span>
+        <span id="footJur">LSPD</span>
+    </footer>
+</div>
+
+<!-- 登录 -->
+<div class="md-overlay" id="loginOverlay" hidden>
+    <form class="md-login" id="loginForm" autocomplete="off">
+        <div class="md-login-head">
+            <h2>Sign in — T3-CAD MDT</h2>
+            <button type="button" class="md-iconbtn" id="loginClose" aria-label="Close">×</button>
+        </div>
+        <div class="md-login-body">
+            <p class="md-login-note">Your unit, status and calls stay in sync with Dispatch on this browser.</p>
+            <label class="md-field"><span>Agency</span>
+                <select id="loginDept">
+                    <option value="LSPD">LSPD — Los Santos Police Department</option>
+                    <option value="LSSD">LSSD — Los Santos Sheriff's Department</option>
+                    <option value="SAHP">SAHP — San Andreas Highway Patrol</option>
+                </select>
+            </label>
+            <div class="md-field-row">
+                <label class="md-field"><span>Unit</span><input id="loginUnit" type="text" maxlength="8" placeholder="e.g. 2225" required></label>
+                <label class="md-field"><span>Badge #</span><input id="loginBadge" type="text" maxlength="8" placeholder="optional"></label>
+            </div>
+            <div class="md-field-row">
+                <label class="md-field"><span>Rank</span>
+                    <select id="loginRank">
+                        <option>Officer</option><option>Deputy</option><option>Trooper</option><option>Detective</option>
+                        <option>Corporal</option><option>Sergeant</option><option>Lieutenant</option><option>Captain</option>
+                        <option>Major</option><option>Chief</option>
+                    </select>
+                </label>
+                <label class="md-field"><span>Name</span><input id="loginName" type="text" maxlength="32" placeholder="First Last" required></label>
+            </div>
+        </div>
+        <div class="md-login-foot">
+            <button type="button" class="md-btn is-quiet" id="loginSkip">Browse without signing in</button>
+            <button type="submit" class="md-btn is-primary">Sign in</button>
+        </div>
+    </form>
+</div>
+
+<!-- 通用弹窗 -->
+<div class="md-overlay" id="modalOverlay" hidden>
+    <div class="md-modal" id="modalBox" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="md-modal-head"><h3 id="modalTitle">Dialog</h3><button type="button" class="md-iconbtn" id="modalClose" aria-label="Close">×</button></div>
+        <div class="md-modal-body" id="modalBody"></div>
+    </div>
+</div>
+
+<div class="md-toasts" id="toastRoot" aria-live="polite"></div>
+<script type="module" src="/scripts/police.js"></script>
+</body>
+</html>

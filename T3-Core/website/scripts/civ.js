@@ -1,12 +1,10 @@
-// 民事门户（Civilian Portal）：角色档案 / 记录查询与 DMV 申请 / 911 呼叫
-// 无需登录：浏览器本地生成客户端 ID，后端按 ID 隔离各自角色与提交记录
-import { applyTheme } from './themes.js';
+// 民事门户（Online Services）：浅色州政府在线服务风格
+// 角色档案 / 驾照与车辆服务 / 记录查询 / 911 呼叫；数据走 /api/civilian/*，按浏览器客户端 ID 隔离
 import { iconSvg } from './admin/icons.js';
 
 const CLIENT_KEY = 't3_civ_client';
 const SELECT_KEY = 't3_civ_selected';
 const SERVER_KEY = 't3_civ_server';
-const FIELD_MAX = 80;
 
 const SEX_OPTIONS = ['Male', 'Female', 'Other', 'Unspecified'];
 const HAIR_OPTIONS = ['Black', 'Brown', 'Blonde', 'Red', 'Gray', 'White', 'Bald', 'Other'];
@@ -26,9 +24,10 @@ const state = {
     characters: [],
     submissions: [],
     selectedId: '',
-    tab: 'character',
+    tab: 'summary',
+    filter: '',
     lookup: { characterId: '', query: '', results: [], searched: false, loading: false, error: '' },
-    emergency: { type: 'Police', caller: '', location: '', description: '', submitting: false }
+    busy: false
 };
 
 const memoryStore = {};
@@ -95,17 +94,16 @@ function toast(message, type) {
     root.appendChild(node);
     setTimeout(function () {
         node.style.opacity = '0';
-        node.style.transform = 'translateY(6px)';
-        node.style.transition = 'opacity .2s, transform .2s';
+        node.style.transition = 'opacity .2s';
         setTimeout(function () { node.remove(); }, 220);
-    }, 3200);
+    }, 3000);
 }
 
 function fmtDate(ts) {
     if (!ts) { return ''; }
     const d = new Date(ts);
     if (isNaN(d.getTime())) { return ''; }
-    return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+    return d.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
 }
 
 function fmtDateTime(ts) {
@@ -116,29 +114,17 @@ function fmtDateTime(ts) {
         + ' ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 }
 
-function formatDob(dob) {
-    if (!dob) { return ''; }
-    const d = new Date(dob + 'T00:00:00');
-    if (isNaN(d.getTime())) { return dob; }
-    return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
-}
-
-function computeAge(dob) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob || '')) { return ''; }
-    const d = new Date(dob + 'T00:00:00');
-    if (isNaN(d.getTime())) { return ''; }
-    const now = new Date();
-    let age = now.getFullYear() - d.getFullYear();
-    const m = now.getMonth() - d.getMonth();
-    if (m < 0 || (m === 0 && now.getDate() < d.getDate())) { age--; }
-    if (age < 0 || age > 120) { return ''; }
-    return String(age);
-}
-
 function fullName(c) {
     if (!c) { return ''; }
     const mi = c.middleInitial ? c.middleInitial.replace(/\.$/, '') + '.' : '';
     return [c.firstName, mi, c.lastName].filter(Boolean).join(' ');
+}
+
+// 参考版式：姓, 名 中名缩写（NOVAK, EMILY K）
+function cardName(c) {
+    if (!c) { return ''; }
+    const mi = c.middleInitial ? c.middleInitial.replace(/\.$/, '').toUpperCase() : '';
+    return [String(c.lastName || '').toUpperCase(), [String(c.firstName || '').toUpperCase(), mi].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 }
 
 function shortName(c) {
@@ -154,72 +140,111 @@ function shortId(id) {
     return String(id || '').replace(/^cit_/, '').toUpperCase();
 }
 
-function resultIcon(kind) {
-    if (kind === 'license') { return 'idcard'; }
-    if (kind === 'vehicle') { return 'car'; }
-    if (kind === 'report') { return 'clipboard'; }
-    if (kind === 'emergency') { return 'phone'; }
-    return 'file-text';
+function serverNameById(id) {
+    const found = state.servers.find(function (s) { return s.id === id; });
+    return found ? found.name : '';
 }
 
-function readPhotoFile(file) {
-    return new Promise(function (resolve, reject) {
-        if (!file) { reject(new Error('No file selected')); return; }
-        if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) { reject(new Error('Use a PNG, JPG or WEBP image')); return; }
-        if (file.size > 6 * 1024 * 1024) { reject(new Error('Image must be 6 MB or smaller')); return; }
-        const reader = new FileReader();
-        reader.onerror = function () { reject(new Error('Could not read image')); };
-        reader.onload = function () {
-            const img = new Image();
-            img.onerror = function () { reject(new Error('Could not load image')); };
-            img.onload = function () {
-                const max = 480;
-                let w = img.naturalWidth || img.width;
-                let h = img.naturalHeight || img.height;
-                const scale = Math.min(1, max / Math.max(w, h));
-                w = Math.max(1, Math.round(w * scale));
-                h = Math.max(1, Math.round(h * scale));
-                const canvas = document.createElement('canvas');
-                canvas.width = w;
-                canvas.height = h;
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(img, 0, 0, w, h);
-                let dataUrl = '';
-                try { dataUrl = canvas.toDataURL('image/jpeg', 0.82); } catch (err) { reject(new Error('Could not process image')); return; }
-                resolve(dataUrl);
-            };
-            img.src = String(reader.result || '');
-        };
-        reader.readAsDataURL(file);
+// 由市民 ID 稳定派生驾照号（D + 7 位数字），与参考版式一致
+function licenseNumber(c) {
+    if (!c) { return ''; }
+    let h = 2166136261;
+    String(c.id).split('').forEach(function (ch) {
+        h ^= ch.charCodeAt(0);
+        h = Math.imul(h, 16777619) >>> 0;
+    });
+    return 'D' + String(h % 9000000 + 1000000);
+}
+
+function addYears(ts, years) {
+    const d = new Date(ts || Date.now());
+    if (isNaN(d.getTime())) { return ''; }
+    d.setFullYear(d.getFullYear() + years);
+    return d.toISOString().slice(0, 10);
+}
+
+function fmtUsDate(iso) {
+    if (!iso) { return ''; }
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso));
+    return m ? m[2] + '/' + m[3] + '/' + m[1] : String(iso);
+}
+
+function charSubmissions(c, kind) {
+    if (!c) { return []; }
+    return state.submissions.filter(function (s) {
+        return s.characterId === c.id && (!kind || s.kind === kind);
     });
 }
 
-/* ---------- 品牌与主题 ---------- */
+// 驾照信息：优先取最近一次驾照申请，否则按角色档案生成有效驾照
+function licenseInfo(c) {
+    const subs = charSubmissions(c, 'license');
+    const latest = subs[0] || null;
+    const fields = (latest && latest.fields) || {};
+    const rawClass = String(fields.licenseClass || 'Class C — Standard');
+    const cls = (rawClass.match(/^Class\s+([A-Z])/i) || [null, 'C'])[1].toUpperCase();
+    const pending = !!(latest && /pending/i.test(latest.status || ''));
+    return {
+        number: licenseNumber(c),
+        cls: cls,
+        classLabel: rawClass,
+        issued: fmtUsDate(new Date(c.createdAt || Date.now()).toISOString().slice(0, 10)),
+        expires: fmtUsDate(addYears(c.createdAt || Date.now(), 5)),
+        status: pending ? 'Pending review' : 'Valid',
+        pending: pending,
+        endorsements: fields.endorsements || 'None',
+        restrictions: fields.restrictions || 'None',
+        latest: latest
+    };
+}
+
+// 车辆登记：每条车辆提交视为一辆已登记车辆（同车牌取最新）
+function vehicleList(c) {
+    const subs = charSubmissions(c, 'vehicle');
+    const seen = {};
+    const out = [];
+    subs.forEach(function (s) {
+        const f = s.fields || {};
+        const key = String(f.plate || s.id).toUpperCase();
+        if (seen[key]) { return; }
+        seen[key] = true;
+        const pending = /pending/i.test(s.status || '');
+        out.push({
+            id: s.id,
+            plate: f.plate || '—',
+            make: f.make || '',
+            model: f.model || '',
+            year: f.year || '',
+            color: f.color || '',
+            vin: f.vin || '—',
+            status: pending ? 'Pending review' : 'Valid',
+            pending: pending,
+            expires: fmtUsDate(addYears(s.createdAt || Date.now(), 1)),
+            createdAt: s.createdAt,
+            submission: s
+        });
+    });
+    return out;
+}
+
+/* ---------- 品牌 ---------- */
 function applyBranding() {
     const cfg = state.config || {};
     const community = cfg.community || {};
-    applyTheme(cfg.theme);
-
-    document.title = (community.name ? community.name + ' CAD' : 'T3 CAD') + ' — Civilian Portal';
-    const word = document.getElementById('brandWord');
-    if (word) { word.textContent = community.name ? community.name + ' CAD' : 'T3 CAD'; }
-    const logo = document.getElementById('brandLogo');
-    if (logo) {
-        if (community.logo) {
-            logo.src = community.logo;
-            logo.classList.remove('is-empty');
-        } else {
-            logo.classList.add('is-empty');
-        }
-        logo.onerror = function () { logo.classList.add('is-empty'); };
-    }
-    const kicker = document.getElementById('civKicker');
-    if (kicker) {
-        kicker.textContent = 'Civilian services' + (community.name ? ' — ' + community.name : '');
+    const name = community.name || 'T3 CAD';
+    document.title = 'Online Services — ' + name;
+    const hub = document.getElementById('hubLink');
+    if (hub) { hub.textContent = 'Return to ' + name + ' Hub'; }
+    const user = document.getElementById('headUser');
+    if (user) { user.textContent = name; }
+    const seal = document.getElementById('stateSeal');
+    if (seal && community.logo) {
+        seal.src = community.logo;
+        seal.onerror = function () { seal.onerror = null; seal.src = '/media/images/server-logo.webp'; };
     }
 }
 
-/* ---------- 数据加载 ---------- */
+/* ---------- 数据 ---------- */
 function pickServerId() {
     const saved = storeGet(SERVER_KEY);
     if (saved && state.servers.some(function (s) { return s.id === saved; })) { return saved; }
@@ -250,15 +275,11 @@ async function loadData(opts) {
         }
         if (state.selectedId) { storeSet(SELECT_KEY, state.selectedId); }
 
-        renderHeader();
-        renderToolbar();
-        renderActivePanel();
+        renderAll();
         if (opts.toast) { toast(opts.toast); }
     } catch (err) {
-        toast(err.message || 'Could not load civilian data', 'error');
-        renderHeader();
-        renderToolbar();
-        renderActivePanel();
+        toast(err.message || 'Could not load online services', 'error');
+        renderAll();
     } finally {
         setRefreshing(false);
     }
@@ -271,76 +292,36 @@ function setRefreshing(on) {
     btn.classList.toggle('is-spinning', !!on);
 }
 
-/* ---------- 顶部与工具栏 ---------- */
+/* ---------- 头部与页签 ---------- */
+function renderAll() {
+    renderHeader();
+    renderTabs();
+    renderActivePanel();
+}
+
 function renderHeader() {
-    const sel = document.getElementById('serverSelect');
-    if (!sel) { return; }
-    sel.innerHTML = '';
-    if (!state.servers.length) {
-        const opt = el('option', null, 'No server available');
-        opt.value = '';
-        sel.appendChild(opt);
-        sel.disabled = true;
-        return;
-    }
-    sel.disabled = false;
-    state.servers.forEach(function (s) {
-        const opt = el('option', null, s.name || 'Server');
-        opt.value = s.id;
-        sel.appendChild(opt);
-    });
-    sel.value = state.serverId;
-    const note = document.getElementById('civFootNote');
-    if (note) {
-        note.textContent = 'Civilian data is stored per browser. No account required. Emergency number: ' + state.emergencyNumber + '.';
-    }
-}
+    const c = selectedCharacter();
+    const name = document.getElementById('personName');
+    const meta = document.getElementById('personMeta');
+    const avatar = document.getElementById('personAvatar');
+    const services = document.getElementById('personServices');
+    const viewing = document.getElementById('personViewing');
 
-function updateTabState() {
-    const hasChar = !!selectedCharacter();
-    ['records', 'emergency'].forEach(function (tab) {
-        const btn = document.getElementById('tab-' + tab);
-        if (btn) {
-            btn.disabled = !hasChar;
-            btn.title = hasChar ? '' : 'Select or create a citizen first';
-        }
-    });
-    const hint = document.getElementById('tabHint');
-    if (hint) { hint.hidden = hasChar; }
-    ['character', 'records', 'emergency'].forEach(function (tab) {
-        const btn = document.getElementById('tab-' + tab);
-        const active = state.tab === tab;
-        if (btn) {
-            btn.classList.toggle('is-active', active);
-            btn.setAttribute('aria-selected', active ? 'true' : 'false');
-        }
-        const panel = document.getElementById('panel-' + tab);
-        if (panel) { panel.hidden = !active; }
-    });
-}
-
-function renderToolbar() {
-    const sel = document.getElementById('citizenSelect');
-    const avatar = document.getElementById('citizenAvatar');
-    if (sel) {
-        sel.innerHTML = '';
-        if (!state.characters.length) {
-            const opt = el('option', null, 'No citizens yet');
-            opt.value = '';
-            sel.appendChild(opt);
-            sel.disabled = true;
+    if (name) { name.textContent = c ? cardName(c) : 'No citizen selected'; }
+    if (meta) {
+        if (!c) {
+            meta.innerHTML = '<span>Create or switch to a citizen to manage licenses, vehicles and notices.</span>';
         } else {
-            sel.disabled = false;
-            state.characters.forEach(function (c) {
-                const opt = el('option', null, shortName(c));
-                opt.value = c.id;
-                sel.appendChild(opt);
-            });
-            sel.value = state.selectedId;
+            const idDigits = String(parseInt(shortId(c.id).slice(0, 6) || '0', 16) || 0).padStart(4, '0');
+            const lines = [
+                'SSN: •••-••-' + idDigits.slice(-4),
+                c.residence || 'No address on file',
+                [c.zipCode ? 'ZIP ' + c.zipCode : '', c.sex || ''].filter(Boolean).join(' · ')
+            ].filter(Boolean);
+            meta.innerHTML = lines.map(function (l) { return '<span>' + esc(l) + '</span>'; }).join('');
         }
     }
     if (avatar) {
-        const c = selectedCharacter();
         avatar.innerHTML = '';
         if (c && c.photo) {
             const img = el('img');
@@ -348,147 +329,253 @@ function renderToolbar() {
             img.alt = '';
             avatar.appendChild(img);
         } else {
-            avatar.innerHTML = iconSvg('user', 19);
+            avatar.innerHTML = iconSvg('user', 22);
         }
     }
-    updateTabState();
+    if (services) {
+        services.textContent = c ? shortName(c) + "'s services" : 'Online services';
+    }
+    if (viewing) {
+        const community = (state.config.community && state.config.community.name) || 'T3 CAD';
+        viewing.textContent = c
+            ? 'Viewing records for ' + shortName(c) + ' in ' + community + ' (' + (serverNameById(state.serverId) || 'Roleplay') + ')'
+            : 'No account required — data is stored per browser';
+    }
+    const callLabel = document.getElementById('call911Label');
+    if (callLabel) { callLabel.textContent = 'Call ' + state.emergencyNumber; }
+}
+
+function renderTabs() {
+    document.querySelectorAll('.civ-tab').forEach(function (btn) {
+        const active = btn.dataset.tab === state.tab;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    ['summary', 'notices', 'more'].forEach(function (tab) {
+        const panel = document.getElementById('panel' + tab.charAt(0).toUpperCase() + tab.slice(1));
+        if (panel) { panel.hidden = state.tab !== tab; }
+    });
 }
 
 function renderActivePanel() {
-    updateTabState();
-    if (state.tab === 'character') { renderCharacterPanel(); }
-    else if (state.tab === 'records') { renderRecordsPanel(); }
-    else { renderEmergencyPanel(); }
+    renderTabs();
+    if (state.tab === 'summary') { renderSummary(); }
+    else if (state.tab === 'notices') { renderNotices(); }
+    else { renderMore(); }
+    applyFilter();
 }
 
-/* ---------- 角色页 ---------- */
-function detailHtml(label, value, full) {
-    const has = value !== undefined && value !== null && String(value).trim() !== '';
-    return '<div class="civ-detail' + (full ? ' is-full' : '') + '">'
-        + '<span>' + esc(label) + '</span>'
-        + '<strong class="' + (has ? '' : 'is-empty') + '">' + (has ? esc(value) : '—') + '</strong>'
+function switchTab(tab) {
+    state.tab = tab;
+    renderActivePanel();
+}
+
+/* ---------- Summary：驾照与车辆服务卡片 ---------- */
+function linkBtn(label, act, data) {
+    const attrs = Object.keys(data || {}).map(function (k) { return ' data-' + k + '="' + esc(data[k]) + '"'; }).join('');
+    return '<button class="civ-svc-link" type="button" data-act="' + esc(act) + '"' + attrs + '>' + esc(label) + '</button>';
+}
+
+function summaryEmpty() {
+    return ''
+        + '<div class="civ-empty">'
+        + '  <div class="civ-empty-icon">' + iconSvg('user', 26) + '</div>'
+        + '  <h2>No citizens yet</h2>'
+        + '  <p>Create your first civilian character to unlock driver and vehicle services, notices and 911 calling.</p>'
+        + '  <button class="civ-btn civ-btn-primary" id="emptyNewBtn" type="button">' + iconSvg('plus', 15) + ' New citizen</button>'
         + '</div>';
 }
 
-function renderCharacterPanel() {
-    const panel = document.getElementById('panel-character');
+function renderSummary() {
+    const panel = document.getElementById('panelSummary');
     if (!panel) { return; }
     const c = selectedCharacter();
     if (!c) {
-        panel.innerHTML = ''
-            + '<div class="civ-empty">'
-            + '<div class="civ-empty-icon">' + iconSvg('user', 28) + '</div>'
-            + '<h2>No citizens yet</h2>'
-            + '<p>Create your first civilian character to unlock records lookup, DMV requests and 911 calling.</p>'
-            + '<button class="civ-btn civ-btn-primary" id="emptyNewBtn" type="button">' + iconSvg('plus', 15) + ' New citizen</button>'
-            + '</div>';
+        panel.innerHTML = summaryEmpty();
         const btn = panel.querySelector('#emptyNewBtn');
         if (btn) { btn.addEventListener('click', function () { openCharacterModal(null); }); }
         return;
     }
+    const lic = licenseInfo(c);
+    const vehicles = vehicleList(c);
 
-    const badges = [];
-    if (c.age) { badges.push('<span class="civ-badge">Age ' + esc(c.age) + '</span>'); }
-    if (c.sex) { badges.push('<span class="civ-badge">' + esc(c.sex) + '</span>'); }
-    if (c.occupation) { badges.push('<span class="civ-badge">' + esc(c.occupation) + '</span>'); }
-    badges.push('<span class="civ-badge civ-badge-accent">Citizen ' + esc(shortId(c.id)) + '</span>');
+    let html = '';
 
-    const portrait = c.photo
-        ? '<img src="' + esc(c.photo) + '" alt="' + esc(fullName(c)) + '">'
-        : '<span class="civ-portrait-fallback">' + iconSvg('user', 62) + '</span>';
-
-    const grid1 = [
-        detailHtml('Date of birth', formatDob(c.dob)),
-        detailHtml('Age', c.age ? String(c.age) : ''),
-        detailHtml('Sex', c.sex),
-        detailHtml('A.K.A.', c.aka),
-        detailHtml('Residence', c.residence),
-        detailHtml('ZIP code', c.zipCode),
-        detailHtml('Occupation', c.occupation),
-        detailHtml('Height', c.height),
-        detailHtml('Weight', c.weight),
-        detailHtml('Skin tone', c.skinTone),
-        detailHtml('Hair color', c.hairColor),
-        detailHtml('Eye color', c.eyeColor)
-    ].join('');
-
-    const grid2 = [
-        detailHtml('Emergency contact', c.emergencyContact),
-        detailHtml('Relationship', c.relationship),
-        detailHtml('Contact number', c.contactNumber)
-    ].join('');
-
-    panel.innerHTML = ''
-        + '<div class="civ-profile">'
-        + '  <div class="civ-profile-head">'
-        + '    <figure class="civ-portrait">' + portrait + '</figure>'
-        + '    <div class="civ-profile-main">'
-        + '      <span class="civ-kicker">Citizen record — ' + esc(shortId(c.id)) + '</span>'
-        + '      <h2 class="civ-name">' + esc(fullName(c)) + '</h2>'
-        + '      <div class="civ-badges">' + badges.join('') + '</div>'
-        + '      <div class="civ-profile-actions">'
-        + '        <button class="civ-btn" id="editCharBtn" type="button">' + iconSvg('edit', 15) + ' Edit citizen</button>'
-        + '        <button class="civ-btn civ-btn-ghost-danger" id="removeCharBtn" type="button">' + iconSvg('trash', 14) + ' Remove</button>'
+    // 驾照卡片
+    html += ''
+        + '<article class="civ-card" data-search="driver license license number renew driving record driver services">'
+        + '  <div class="civ-card-left">'
+        + '    <h3 class="civ-card-title">Driver license</h3>'
+        + '    <p class="civ-card-sub">License number: ' + esc(lic.number) + '</p>'
+        + '    <p class="civ-card-sub">Holder: ' + esc(fullName(c)) + '</p>'
+        + '  </div>'
+        + '  <div class="civ-card-right">'
+        + '    <div class="civ-svc-sec ' + (lic.pending ? 'is-amber' : 'is-green') + '" data-search="driver license license details renew driving record driver services">'
+        + '      <div>'
+        + '        <h4 class="civ-svc-title">Driver license</h4>'
+        + '        <div class="civ-svc-field"><span class="civ-svc-label">Expires</span><span class="civ-svc-value">' + esc(lic.expires) + '</span></div>'
+        + '        <div class="civ-svc-field"><span class="civ-svc-label">Class</span><span class="civ-svc-small">' + esc(lic.cls) + '</span></div>'
+        + '        <div class="civ-svc-field"><span class="civ-svc-label">Status</span><span class="civ-svc-status">Status: ' + esc(lic.status) + '</span></div>'
+        + '      </div>'
+        + '      <div class="civ-svc-links">'
+        + linkBtn('License details', 'licenseDetails')
+        + linkBtn('Renew driver license', 'licenseRequest', { title: 'Renew driver license' })
+        + linkBtn('Driving record', 'drivingRecord')
+        + linkBtn('Driver services', 'driverServices')
+        + '      </div>'
+        + '    </div>'
+        + '    <div class="civ-svc-sec is-blue" data-search="other driver services apply for a license or permit register vehicle update character details change license photo">'
+        + '      <div>'
+        + '        <h4 class="civ-svc-title">Other driver services</h4>'
+        + '        <p class="civ-svc-small">Apply for a new license, register a vehicle or keep your details current.</p>'
+        + '      </div>'
+        + '      <div class="civ-svc-links">'
+        + linkBtn('Apply for a license or permit', 'licenseRequest', { title: 'Driver license application' })
+        + linkBtn('Register vehicle', 'vehicleRequest')
+        + linkBtn('Update character details', 'editCharacter')
+        + linkBtn('Change license photo', 'editCharacter')
         + '      </div>'
         + '    </div>'
         + '  </div>'
-        + '  <div class="civ-section-label">Personal information</div>'
-        + '  <div class="civ-detail-grid">' + grid1 + '</div>'
-        + '  <div class="civ-section-label">Emergency contact</div>'
-        + '  <div class="civ-detail-grid">' + grid2 + '</div>'
-        + '</div>';
+        + '</article>';
 
-    const editBtn = panel.querySelector('#editCharBtn');
-    if (editBtn) { editBtn.addEventListener('click', function () { openCharacterModal(c); }); }
-    const removeBtn = panel.querySelector('#removeCharBtn');
-    if (removeBtn) { removeBtn.addEventListener('click', function () { openConfirmRemove(c); }); }
+    // 车辆卡片
+    if (vehicles.length) {
+        vehicles.forEach(function (v, idx) {
+            const title = [v.year, v.make, v.model].filter(Boolean).join(' ') || 'Vehicle';
+            const plate = String(v.plate).toUpperCase();
+            html += ''
+                + '<article class="civ-card" data-search="vehicle registration ' + esc((title + ' ' + plate + ' ' + v.vin).toLowerCase()) + '">'
+                + '  <div class="civ-card-left">'
+                + '    <h3 class="civ-card-title">' + esc(title) + '</h3>'
+                + '    <p class="civ-card-sub">VIN: ' + esc(v.vin) + '</p>'
+                + '    <p class="civ-card-sub">Plate: ' + esc(plate) + '</p>'
+                + '  </div>'
+                + '  <div class="civ-card-right">'
+                + '    <div class="civ-svc-sec ' + (v.pending ? 'is-amber' : 'is-green') + '" data-search="vehicle registration renew registration edit vehicle report vehicle stolen vehicle details">'
+                + '      <div>'
+                + '        <h4 class="civ-svc-title">Vehicle registration</h4>'
+                + '        <div class="civ-svc-field"><span class="civ-svc-label">Registration expires</span><span class="civ-svc-value">' + esc(v.expires) + '</span></div>'
+                + '        <div class="civ-svc-field"><span class="civ-svc-label">Status</span><span class="civ-svc-status">Status: ' + esc(v.status) + '</span></div>'
+                + '      </div>'
+                + '      <div class="civ-svc-links">'
+                + linkBtn('Renew registration', 'vehicleRequest', { title: 'Renew registration' })
+                + linkBtn('Edit vehicle', 'editVehicle', { idx: idx })
+                + linkBtn('Report vehicle stolen', 'reportStolen', { plate: plate })
+                + linkBtn('Vehicle details', 'vehicleDetails', { idx: idx })
+                + '      </div>'
+                + '    </div>'
+                + '  </div>'
+                + '</article>';
+        });
+    } else {
+        html += ''
+            + '<article class="civ-card" data-search="vehicle registration register vehicle other vehicle services">'
+            + '  <div class="civ-card-left">'
+            + '    <h3 class="civ-card-title">Vehicle registration</h3>'
+            + '    <p class="civ-card-sub">No vehicles on file for ' + esc(shortName(c)) + '.</p>'
+            + '  </div>'
+            + '  <div class="civ-card-right">'
+            + '    <div class="civ-svc-sec is-blue" data-search="other vehicle services register vehicle report vehicle stolen">'
+            + '      <div>'
+            + '        <h4 class="civ-svc-title">Other vehicle services</h4>'
+            + '        <p class="civ-svc-small">Register a vehicle to keep plate, VIN and registration status on record.</p>'
+            + '      </div>'
+            + '      <div class="civ-svc-links">'
+            + linkBtn('Register vehicle', 'vehicleRequest')
+            + linkBtn('Report vehicle stolen', 'reportStolen', { plate: '' })
+            + '      </div>'
+            + '    </div>'
+            + '  </div>'
+            + '</article>';
+    }
+
+    panel.innerHTML = html;
+
+    panel.querySelectorAll('[data-act]').forEach(function (btn) {
+        btn.addEventListener('click', function () { handleAction(btn.dataset.act, btn.dataset); });
+    });
 }
 
-/* ---------- 记录页 ---------- */
+function handleAction(act, data) {
+    const c = selectedCharacter();
+    if (!c) { return; }
+    if (act === 'licenseDetails') { openLicenseDetails(c); return; }
+    if (act === 'licenseRequest') { openServiceModal({ kind: 'license', title: data.title || 'Driver license' }); return; }
+    if (act === 'drivingRecord') { openLookupModal('Driver License'); return; }
+    if (act === 'driverServices') { switchTab('more'); return; }
+    if (act === 'vehicleRequest') { openServiceModal({ kind: 'vehicle', title: data.title || 'Vehicle Registration' }); return; }
+    if (act === 'vehicleDetails') { openVehicleDetails(c, Number(data.idx) || 0); return; }
+    if (act === 'editVehicle') { openVehicleEdit(c, Number(data.idx) || 0); return; }
+    if (act === 'editCharacter') { openCharacterModal(c); return; }
+    if (act === 'reportStolen') { openStolenReport(c, data.plate || ''); return; }
+}
+
+/* ---------- Notices：提交与记录通知 ---------- */
+function renderNotices() {
+    const panel = document.getElementById('panelNotices');
+    if (!panel) { return; }
+    const c = selectedCharacter();
+    if (!c) {
+        panel.innerHTML = '<div class="civ-results-note">Select a citizen to view notices.</div>';
+        return;
+    }
+    const subs = charSubmissions(c);
+    if (!subs.length) {
+        panel.innerHTML = '<div class="civ-results-note">No notices yet. Requests you submit from Online Services appear here.</div>';
+        return;
+    }
+    const items = subs.map(function (s) {
+        const cls = /pending/i.test(s.status || '') ? 'is-pending' : 'is-done';
+        return ''
+            + '<div class="civ-notice ' + cls + '" data-search="' + esc((s.label + ' ' + s.title + ' ' + s.status).toLowerCase()) + '">'
+            + '  <div class="civ-notice-body">'
+            + '    <span class="civ-notice-label">' + esc(s.label) + '</span>'
+            + '    <span class="civ-notice-title">' + esc(s.title) + '</span>'
+            + '  </div>'
+            + '  <span class="civ-notice-status">' + esc(s.status) + '</span>'
+            + '  <span class="civ-notice-date">' + esc(fmtDateTime(s.createdAt)) + '</span>'
+            + '</div>';
+    }).join('');
+    panel.innerHTML = ''
+        + '<div class="civ-section-head"><h2>Notices</h2><p>Status updates for ' + esc(fullName(c)) + '</p></div>'
+        + '<div class="civ-notice-list">' + items + '</div>';
+}
+
+/* ---------- More services：报告模板 / 记录查询 / 911 ---------- */
 function serviceDefs() {
-    const defs = [
-        { kind: 'license', icon: 'idcard', title: 'Driver License', desc: 'Apply for a new license or update your license information.' },
-        { kind: 'vehicle', icon: 'car', title: 'Vehicle Registration', desc: 'Register a vehicle or update plate and vehicle details.' }
-    ];
+    const defs = [];
     state.templates.forEach(function (t) {
-        defs.push({ kind: 'report', templateId: t.id, icon: 'clipboard', title: t.name, desc: 'Submit a new ' + t.name + ' to the records system.' });
+        defs.push({ kind: 'report', templateId: t.id, icon: 'clipboard', title: t.name, desc: 'Submit a ' + t.name + ' to the records system.' });
     });
     return defs;
 }
 
-function resetLookup() {
-    lookupSeq++;
-    state.lookup = { characterId: '', query: '', results: [], searched: false, loading: false, error: '' };
-}
-
-function renderRecordsPanel() {
-    const panel = document.getElementById('panel-records');
+function renderMore() {
+    const panel = document.getElementById('panelMore');
     if (!panel) { return; }
     const c = selectedCharacter();
     if (!c) {
-        panel.innerHTML = '<div class="civ-results-note">Select or create a citizen to view records.</div>';
+        panel.innerHTML = '<div class="civ-results-note">Select or create a citizen to open more services.</div>';
         return;
     }
-
-    const servicesHtml = serviceDefs().map(function (s) {
-        return '<button class="civ-service" type="button" data-kind="' + esc(s.kind) + '" data-template="' + esc(s.templateId || '') + '">'
-            + '<span class="civ-service-icon">' + iconSvg(s.icon, 18) + '</span>'
-            + '<span class="civ-service-title">' + esc(s.title) + '</span>'
-            + '<span class="civ-service-desc">' + esc(s.desc) + '</span>'
-            + '<span class="civ-service-more">Open request ' + iconSvg('chevron-right', 11) + '</span>'
-            + '</button>';
-    }).join('');
+    const templates = serviceDefs();
+    const servicesHtml = templates.length
+        ? templates.map(function (s) {
+            return '<button class="civ-service" type="button" data-template="' + esc(s.templateId) + '" data-search="' + esc((s.title + ' ' + s.desc).toLowerCase()) + '">'
+                + '<span class="civ-service-icon">' + iconSvg(s.icon, 17) + '</span>'
+                + '<span><span class="civ-service-title">' + esc(s.title) + '</span><span class="civ-service-desc">' + esc(s.desc) + '</span></span>'
+                + '</button>';
+        }).join('')
+        : '<div class="civ-results-note">No report types are configured on this server yet.</div>';
 
     panel.innerHTML = ''
-        + '<section class="civ-services">'
-        + '  <div class="civ-section-head"><h2>Services</h2><p>DMV requests and report types you can file from the portal.</p></div>'
-        + '  <div class="civ-service-grid">' + servicesHtml + '</div>'
-        + '</section>'
-        + '<section class="civ-lookup">'
-        + '  <div class="civ-section-head"><h2>Records lookup</h2><p>Records linked to ' + esc(fullName(c)) + '.</p></div>'
+        + '<div class="civ-section-head"><h2>Report types</h2><p>File a report directly into the records system</p></div>'
+        + '<div class="civ-more-grid">' + servicesHtml + '</div>'
+        + '<section class="civ-lookup" data-search="records lookup search records history">'
+        + '  <div class="civ-section-head"><h2>Records lookup</h2><p>Records linked to ' + esc(fullName(c)) + '</p></div>'
         + '  <form class="civ-lookup-form" id="lookupForm" role="search">'
-        + '    <div class="civ-search"><span class="civ-search-icon">' + iconSvg('search', 16) + '</span>'
-        + '      <input id="lookupInput" type="search" placeholder="Search by name, plate or keyword" value="' + esc(state.lookup.query) + '" autocomplete="off" maxlength="80" aria-label="Search records"></div>'
+        + '    <input id="lookupInput" type="search" placeholder="Search by name, plate or keyword" value="' + esc(state.lookup.query) + '" autocomplete="off" maxlength="80" aria-label="Search records">'
         + '    <button class="civ-btn civ-btn-primary" type="submit">Search records</button>'
         + '  </form>'
         + '  <div class="civ-results" id="lookupResults"></div>'
@@ -496,7 +583,7 @@ function renderRecordsPanel() {
 
     panel.querySelectorAll('.civ-service').forEach(function (btn) {
         btn.addEventListener('click', function () {
-            openServiceModal({ kind: btn.dataset.kind, templateId: btn.dataset.template || '' });
+            openServiceModal({ kind: 'report', templateId: btn.dataset.template || '' });
         });
     });
 
@@ -512,11 +599,39 @@ function renderRecordsPanel() {
         state.lookup = { characterId: c.id, query: fullName(c), results: [], searched: false, loading: false, error: '' };
         input.value = state.lookup.query;
     }
-    if (!state.lookup.searched) {
-        performLookup();
-    } else {
-        renderLookupResults();
-    }
+    if (!state.lookup.searched) { performLookup(); }
+    else { renderLookupResults(); }
+}
+
+/* ---------- 服务过滤 ---------- */
+function applyFilter() {
+    const q = state.filter.trim().toLowerCase();
+    const panel = document.getElementById('panel' + state.tab.charAt(0).toUpperCase() + state.tab.slice(1));
+    if (!panel) { return; }
+    panel.querySelectorAll('[data-search]').forEach(function (node) {
+        const hay = node.getAttribute('data-search') || '';
+        node.hidden = !!q && hay.indexOf(q) < 0;
+    });
+    // 卡片：右栏所有服务块都隐藏时整张卡片隐藏
+    panel.querySelectorAll('.civ-card').forEach(function (card) {
+        const secs = Array.from(card.querySelectorAll('.civ-svc-sec'));
+        if (!secs.length) { return; }
+        card.hidden = !!q && secs.every(function (s) { return s.hidden; });
+    });
+}
+
+/* ---------- 记录查询 ---------- */
+function resultIcon(kind) {
+    if (kind === 'license') { return 'idcard'; }
+    if (kind === 'vehicle') { return 'car'; }
+    if (kind === 'report') { return 'clipboard'; }
+    if (kind === 'emergency') { return 'phone'; }
+    return 'file-text';
+}
+
+function resetLookup() {
+    lookupSeq++;
+    state.lookup = { characterId: '', query: '', results: [], searched: false, loading: false, error: '' };
 }
 
 async function performLookup() {
@@ -560,14 +675,13 @@ function renderLookupResults() {
     }
     box.innerHTML = lookup.results.map(function (r, i) {
         return '<button class="civ-result" type="button" data-idx="' + i + '">'
-            + '<span class="civ-result-icon">' + iconSvg(resultIcon(r.kind), 16) + '</span>'
+            + '<span class="civ-result-icon">' + iconSvg(resultIcon(r.kind), 15) + '</span>'
             + '<span class="civ-result-body">'
-            + '  <span class="civ-result-top"><span class="civ-result-label">' + esc(r.label) + '</span>'
-            + (r.status ? '<span class="civ-result-status">' + esc(r.status) + '</span>' : '')
-            + '  </span>'
+            + '  <span class="civ-result-label">' + esc(r.label) + '</span>'
             + '  <span class="civ-result-title">' + esc(r.title) + '</span>'
             + (r.subtitle ? '<span class="civ-result-sub">' + esc(r.subtitle) + '</span>' : '')
             + '</span>'
+            + (r.status ? '<span class="civ-result-status">' + esc(r.status) + '</span>' : '')
             + (r.createdAt ? '<span class="civ-result-date">' + esc(fmtDate(r.createdAt)) + '</span>' : '')
             + '</button>';
     }).join('');
@@ -579,752 +693,777 @@ function renderLookupResults() {
     });
 }
 
-/* ---------- 911 页 ---------- */
-function ensureEmergencyDefaults(force) {
-    const c = selectedCharacter();
-    if (!c) { return; }
-    if (force) {
-        state.emergency = { type: state.emergency.type || 'Police', caller: fullName(c), location: '', description: '', submitting: false };
-    } else if (!state.emergency.caller) {
-        state.emergency.caller = fullName(c);
-    }
+/* ---------- 弹层框架 ---------- */
+function closeModal() {
+    const root = document.getElementById('modalRoot');
+    if (!root) { return; }
+    root.hidden = true;
+    root.innerHTML = '';
+    modalCloser = null;
+    if (lastFocus && typeof lastFocus.focus === 'function') { lastFocus.focus(); }
+    lastFocus = null;
 }
 
-function renderEmergencyPanel() {
-    const panel = document.getElementById('panel-emergency');
-    if (!panel) { return; }
-    const c = selectedCharacter();
-    if (!c) {
-        panel.innerHTML = '<div class="civ-results-note">Select or create a citizen to call emergency services.</div>';
-        return;
-    }
-    ensureEmergencyDefaults(false);
-    const em = state.emergency;
-    const number = state.emergencyNumber || '911';
-    const calls = state.submissions.filter(function (s) { return s.kind === 'emergency' && s.characterId === c.id; }).slice(0, 5);
-
-    const typeOptions = EMERGENCY_TYPES.map(function (t) {
-        return '<option value="' + esc(t) + '"' + (em.type === t ? ' selected' : '') + '>' + esc(t) + '</option>';
-    }).join('');
-
-    const callsHtml = calls.length ? calls.map(function (s) {
-        return '<div class="civ-call-item">'
-            + '<span class="civ-call-title">' + esc(s.title) + '</span>'
-            + '<span class="civ-call-meta"><span class="is-status">' + esc(s.status) + '</span><span>' + esc(fmtDateTime(s.createdAt)) + '</span></span>'
-            + '</div>';
-    }).join('') : '<div class="civ-results-note" style="border:none;padding:12px 0;text-align:left;background:none;">No emergency calls submitted yet.</div>';
-
-    panel.innerHTML = ''
-        + '<div class="civ-emergency-grid">'
-        + '  <form class="civ-card civ-emergency-form" id="emergencyForm" novalidate>'
-        + '    <div class="civ-emergency-head">'
-        + '      <span class="civ-emergency-badge">' + esc(number) + '</span>'
-        + '      <div><h2>Emergency call</h2><p>Report an emergency to dispatch. Include a clear location and what is happening.</p></div>'
-        + '    </div>'
-        + '    <div class="civ-form-grid">'
-        + '      <div class="civ-field"><label for="emType">Emergency type</label>'
-        + '        <div class="civ-select-wrap"><select class="civ-select" id="emType">' + typeOptions + '</select><span class="civ-select-caret"></span></div></div>'
-        + '      <div class="civ-field"><label for="emCaller">Caller name</label>'
-        + '        <input id="emCaller" type="text" maxlength="80" placeholder="Who is calling?" value="' + esc(em.caller) + '"></div>'
-        + '      <div class="civ-field is-full"><label for="emLocation">Location</label>'
-        + '        <input id="emLocation" type="text" maxlength="120" placeholder="Street, landmark or area" value="' + esc(em.location) + '"></div>'
-        + '      <div class="civ-field is-full"><label for="emDescription">Description</label>'
-        + '        <textarea id="emDescription" maxlength="500" rows="4" placeholder="Describe the emergency">' + esc(em.description) + '</textarea></div>'
-        + '    </div>'
-        + '    <div class="civ-form-actions">'
-        + '      <span class="civ-hint">Your citizen profile and active server are attached to this call.</span>'
-        + '      <button class="civ-btn civ-btn-danger" id="emSubmit" type="submit">' + iconSvg('phone', 15) + ' Submit ' + esc(number) + ' call</button>'
-        + '    </div>'
-        + '  </form>'
-        + '  <aside class="civ-card civ-call-log">'
-        + '    <div class="civ-section-head"><h2>Recent calls</h2><p>Your latest emergency submissions.</p></div>'
-        + '    <div class="civ-call-list">' + callsHtml + '</div>'
-        + '    <p class="civ-card-note">Emergency calls are forwarded to dispatch as a ' + esc(number) + ' call on ' + esc(serverNameById(state.serverId) || 'the active server') + '.</p>'
-        + '  </aside>'
-        + '</div>';
-
-    const typeEl = panel.querySelector('#emType');
-    const callerEl = panel.querySelector('#emCaller');
-    const locationEl = panel.querySelector('#emLocation');
-    const descEl = panel.querySelector('#emDescription');
-    typeEl.addEventListener('change', function () { state.emergency.type = typeEl.value; });
-    callerEl.addEventListener('input', function () { state.emergency.caller = callerEl.value; });
-    locationEl.addEventListener('input', function () { state.emergency.location = locationEl.value; });
-    descEl.addEventListener('input', function () { state.emergency.description = descEl.value; });
-
-    const form = panel.querySelector('#emergencyForm');
-    form.addEventListener('submit', function (e) {
-        e.preventDefault();
-        submitEmergency();
-    });
-    const submitBtn = panel.querySelector('#emSubmit');
-    if (state.emergency.submitting) {
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Sending…';
-    }
-}
-
-function serverNameById(id) {
-    const found = state.servers.find(function (s) { return s.id === id; });
-    return found ? found.name : '';
-}
-
-async function submitEmergency() {
-    const c = selectedCharacter();
-    if (!c || state.emergency.submitting) { return; }
-    const payload = {
-        characterId: c.id,
-        serverId: state.serverId,
-        emergencyType: state.emergency.type,
-        caller: state.emergency.caller.trim(),
-        location: state.emergency.location.trim(),
-        description: state.emergency.description.trim()
-    };
-    if (!payload.caller) { toast('Caller name is required', 'error'); return; }
-    if (!payload.location) { toast('Location is required', 'error'); return; }
-    if (!payload.description) { toast('Description is required', 'error'); return; }
-    state.emergency.submitting = true;
-    renderEmergencyPanel();
-    try {
-        await api('emergency', { body: payload });
-        state.emergency.submitting = false;
-        state.emergency.location = '';
-        state.emergency.description = '';
-        toast(state.emergencyNumber + ' call submitted to dispatch');
-        await loadData({ silent: true });
-    } catch (err) {
-        state.emergency.submitting = false;
-        toast(err.message || 'Could not submit the call', 'error');
-        renderEmergencyPanel();
-    }
-}
-
-/* ---------- 弹层基础 ---------- */
 function openModal(opts) {
     const root = document.getElementById('modalRoot');
+    if (!root) { return; }
     lastFocus = document.activeElement;
-    root.hidden = false;
+    modalCloser = opts.onClose || null;
     root.innerHTML = '';
+    root.hidden = false;
 
-    const card = el('div', 'civ-modal' + (opts.size === 'sm' ? ' civ-modal-sm' : ''));
-    card.setAttribute('role', 'dialog');
-    card.setAttribute('aria-modal', 'true');
+    const modal = el('div', 'civ-modal' + (opts.size === 'sm' ? ' civ-modal-sm' : ''));
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
 
     const head = el('div', 'civ-modal-head');
-    const headText = el('div');
-    headText.appendChild(el('h2', null, opts.title || ''));
-    if (opts.subtitle) { headText.appendChild(el('p', null, opts.subtitle)); }
-    head.appendChild(headText);
-
+    const titleWrap = el('div');
+    titleWrap.appendChild(el('h2', null, opts.title || ''));
+    if (opts.subtitle) { titleWrap.appendChild(el('p', null, opts.subtitle)); }
+    head.appendChild(titleWrap);
     const closeBtn = el('button', 'civ-modal-close');
     closeBtn.type = 'button';
     closeBtn.setAttribute('aria-label', 'Close');
     closeBtn.innerHTML = iconSvg('x', 16);
-    closeBtn.addEventListener('click', function () { closeModal(); });
+    closeBtn.addEventListener('click', closeModal);
     head.appendChild(closeBtn);
-    card.appendChild(head);
+    modal.appendChild(head);
 
     const body = el('div', 'civ-modal-body');
-    if (typeof opts.body === 'string') { body.innerHTML = opts.body; }
-    else if (opts.body) { body.appendChild(opts.body); }
-    card.appendChild(body);
+    body.appendChild(opts.body);
+    modal.appendChild(body);
 
     if (opts.footer) {
         const foot = el('div', 'civ-modal-foot');
         foot.appendChild(opts.footer);
-        card.appendChild(foot);
+        modal.appendChild(foot);
     }
 
-    root.appendChild(card);
-    root.onclick = function (e) { if (e.target === root) { closeModal(); } };
-    modalCloser = opts.onClose || null;
-
-    const focusable = card.querySelector('input:not([type="hidden"]):not([readonly]), select, textarea, button');
-    if (focusable) {
-        setTimeout(function () { try { focusable.focus(); } catch (err) {} }, 30);
-    }
-    return { card: card, body: body };
+    root.appendChild(modal);
+    const focusable = modal.querySelector('input:not([readonly]), textarea, select, button.civ-btn-primary');
+    if (focusable) { setTimeout(function () { focusable.focus(); }, 30); }
 }
 
-function closeModal(silent) {
-    const root = document.getElementById('modalRoot');
-    if (!root || root.hidden) { return; }
-    root.hidden = true;
-    root.innerHTML = '';
-    root.onclick = null;
-    const cb = modalCloser;
-    modalCloser = null;
-    if (cb && !silent) { cb(); }
-    if (lastFocus && typeof lastFocus.focus === 'function') {
-        try { lastFocus.focus(); } catch (err) {}
-    }
+function closeButton(label, act) {
+    const btn = el('button', 'civ-btn', label);
+    btn.type = 'button';
+    btn.addEventListener('click', act || closeModal);
+    return btn;
 }
 
-function fieldWrap(labelText, control, opts) {
-    opts = opts || {};
-    const wrap = el('div', 'civ-field' + (opts.full ? ' is-full' : ''));
-    const inner = control.tagName === 'SELECT' ? control : (control.querySelector ? control.querySelector('select') : null);
-    const target = inner || control;
-    const id = target.id || ('civ_' + Math.random().toString(36).slice(2, 9));
-    target.id = id;
-    const label = el('label', null, labelText);
-    label.htmlFor = id;
-    wrap.appendChild(label);
-    wrap.appendChild(control);
+function footSplit(leftNodes, rightNodes) {
+    const wrap = el('div', 'civ-modal-foot-split');
+    const left = el('div');
+    left.style.display = 'flex';
+    left.style.gap = '8px';
+    left.style.flexWrap = 'wrap';
+    (leftNodes || []).forEach(function (n) { left.appendChild(n); });
+    const right = el('div', 'civ-modal-foot-right');
+    (rightNodes || []).forEach(function (n) { right.appendChild(n); });
+    wrap.appendChild(left);
+    wrap.appendChild(right);
     return wrap;
 }
 
-function textInput(value, attrs) {
-    attrs = attrs || {};
-    const inp = el('input');
-    inp.type = attrs.type || 'text';
-    inp.value = value === undefined || value === null ? '' : String(value);
-    if (attrs.placeholder) { inp.placeholder = attrs.placeholder; }
-    if (attrs.maxLength) { inp.maxLength = attrs.maxLength; }
-    if (attrs.readOnly) { inp.readOnly = true; }
-    if (attrs.inputMode) { inp.inputMode = attrs.inputMode; }
-    if (attrs.min !== undefined) { inp.min = attrs.min; }
-    if (attrs.max !== undefined) { inp.max = attrs.max; }
-    return inp;
+/* ---------- 表单控件 ---------- */
+function makeField(label, control, opts) {
+    const field = el('label', 'civ-field' + (opts && opts.full ? ' is-full' : ''));
+    if (label) { field.appendChild(el('span', null, label)); }
+    field.appendChild(control);
+    return field;
 }
 
-function textArea(value, attrs) {
-    attrs = attrs || {};
-    const ta = el('textarea');
-    ta.value = value === undefined || value === null ? '' : String(value);
-    if (attrs.placeholder) { ta.placeholder = attrs.placeholder; }
-    if (attrs.maxLength) { ta.maxLength = attrs.maxLength; }
-    if (attrs.rows) { ta.rows = attrs.rows; }
-    return ta;
+function textControl(tag, name, value, opts) {
+    const node = el(tag);
+    node.name = name;
+    if (opts && opts.placeholder) { node.placeholder = opts.placeholder; }
+    if (opts && opts.maxlength) { node.maxLength = opts.maxlength; }
+    if (opts && opts.readonly) { node.readOnly = true; }
+    if (opts && opts.required) { node.required = true; }
+    if (opts && opts.rows) { node.rows = opts.rows; }
+    node.value = value === undefined || value === null ? '' : value;
+    return node;
 }
 
-function selectControl(options, value) {
-    const wrap = el('div', 'civ-select-wrap');
-    const sel = el('select', 'civ-select');
-    options.forEach(function (o) {
-        const opt = el('option', null, o.label);
-        opt.value = o.value;
-        sel.appendChild(opt);
+function selectControl(name, options, value) {
+    const node = el('select');
+    node.name = name;
+    options.forEach(function (opt) {
+        const o = el('option', null, opt);
+        o.value = opt;
+        if (opt === value) { o.selected = true; }
+        node.appendChild(o);
     });
-    sel.value = value === undefined || value === null ? '' : String(value);
-    wrap.appendChild(sel);
-    wrap.appendChild(el('span', 'civ-select-caret'));
-    return { wrap: wrap, sel: sel };
+    return node;
 }
 
-/* ---------- 新建 / 编辑市民 ---------- */
-function photoMarkup(photo) {
-    if (photo) { return '<img src="' + esc(photo) + '" alt="">'; }
-    return '<span class="civ-photo-fallback">' + iconSvg('user', 30) + '</span>';
+function checkControl(name, label, checked) {
+    const wrap = el('label', 'civ-field');
+    wrap.style.flexDirection = 'row';
+    wrap.style.alignItems = 'center';
+    wrap.style.gap = '8px';
+    const input = el('input');
+    input.type = 'checkbox';
+    input.name = name;
+    input.checked = !!checked;
+    input.style.width = '16px';
+    input.style.height = '16px';
+    wrap.appendChild(input);
+    wrap.appendChild(el('span', null, label));
+    return wrap;
 }
 
+function sectionTitle(text) {
+    return el('div', 'civ-form-section-title', text);
+}
+
+/* ---------- 角色编辑 / 新建 ---------- */
 function openCharacterModal(character) {
     const isEdit = !!character;
-    const draft = { photo: (character && character.photo) || '' };
-    const form = el('form');
+    const c = character || {};
+    const form = el('form', 'civ-char-form');
     form.noValidate = true;
-    form.className = 'civ-char-form';
-    form.id = 'civCharForm';
 
-    /* 照片区 */
+    // 照片
+    const photoSec = el('div', 'civ-form-section');
+    photoSec.appendChild(sectionTitle('Character photo'));
     const photoRow = el('div', 'civ-photo-row');
     const preview = el('div', 'civ-photo-preview');
-    preview.innerHTML = photoMarkup(draft.photo);
+    let photoData = c.photo || '';
+    const paintPhoto = function () {
+        preview.innerHTML = '';
+        if (photoData) {
+            const img = el('img');
+            img.src = photoData;
+            img.alt = '';
+            preview.appendChild(img);
+        } else {
+            preview.innerHTML = iconSvg('user', 30);
+        }
+    };
+    paintPhoto();
     const photoInfo = el('div', 'civ-photo-info');
     const photoActions = el('div', 'civ-photo-actions');
-    const uploadBtn = el('button', 'civ-btn civ-btn-sm');
-    uploadBtn.type = 'button';
-    uploadBtn.innerHTML = iconSvg('camera', 14) + ' Upload photo';
-    const removePhotoBtn = el('button', 'civ-btn civ-btn-sm civ-btn-ghost-danger');
-    removePhotoBtn.type = 'button';
-    removePhotoBtn.textContent = 'Remove photo';
-    removePhotoBtn.hidden = !draft.photo;
     const fileInput = el('input');
     fileInput.type = 'file';
     fileInput.accept = 'image/png,image/jpeg,image/webp';
     fileInput.hidden = true;
-    photoActions.appendChild(uploadBtn);
-    photoActions.appendChild(removePhotoBtn);
-    photoInfo.appendChild(photoActions);
-    photoInfo.appendChild(el('p', null, 'PNG, JPG or WEBP. Images are resized to fit 480 px and stored with the citizen profile.'));
-    photoRow.appendChild(preview);
-    photoRow.appendChild(photoInfo);
-    photoRow.appendChild(fileInput);
-
+    const uploadBtn = el('button', 'civ-btn civ-btn-sm', 'Upload photo');
+    uploadBtn.type = 'button';
+    uploadBtn.innerHTML = iconSvg('upload', 14) + ' Upload photo';
     uploadBtn.addEventListener('click', function () { fileInput.click(); });
     fileInput.addEventListener('change', function () {
         const file = fileInput.files && fileInput.files[0];
-        fileInput.value = '';
         if (!file) { return; }
-        readPhotoFile(file).then(function (dataUrl) {
-            draft.photo = dataUrl;
-            preview.innerHTML = photoMarkup(draft.photo);
-            removePhotoBtn.hidden = false;
-        }).catch(function (err) {
-            toast(err.message || 'Could not read image', 'error');
-        });
+        if (file.size > 300 * 1024) { toast('Photo is too large (max 300 KB)', 'error'); fileInput.value = ''; return; }
+        const reader = new FileReader();
+        reader.onload = function () { photoData = String(reader.result || ''); paintPhoto(); };
+        reader.readAsDataURL(file);
     });
-    removePhotoBtn.addEventListener('click', function () {
-        draft.photo = '';
-        preview.innerHTML = photoMarkup('');
-        removePhotoBtn.hidden = true;
-    });
-    form.appendChild(photoRow);
-
-    const refs = {};
-    function addInput(grid, key, label, control) {
-        refs[key] = control;
-        grid.appendChild(fieldWrap(label, control));
+    photoActions.appendChild(uploadBtn);
+    if (photoData) {
+        const clearBtn = el('button', 'civ-btn civ-btn-sm', 'Remove');
+        clearBtn.type = 'button';
+        clearBtn.addEventListener('click', function () { photoData = ''; fileInput.value = ''; paintPhoto(); });
+        photoActions.appendChild(clearBtn);
     }
-    function addSelect(grid, key, label, options, value) {
-        const sc = selectControl(options, value);
-        refs[key] = sc.sel;
-        grid.appendChild(fieldWrap(label, sc.wrap));
-    }
+    photoInfo.appendChild(photoActions);
+    photoInfo.appendChild(el('p', null, 'Shown on your citizen profile. Stored with your character record.'));
+    photoRow.appendChild(preview);
+    photoRow.appendChild(photoInfo);
+    photoSec.appendChild(photoRow);
+    photoSec.appendChild(fileInput);
+    form.appendChild(photoSec);
 
-    /* 身份信息 */
-    const identity = el('div', 'civ-form-section');
-    identity.appendChild(el('div', 'civ-form-section-title', 'Identity'));
-    const grid1 = el('div', 'civ-form-grid civ-form-grid-3');
-    identity.appendChild(grid1);
-    addInput(grid1, 'firstName', 'First name *', textInput(character && character.firstName, { maxLength: 40, placeholder: 'First name' }));
-    addInput(grid1, 'lastName', 'Last name *', textInput(character && character.lastName, { maxLength: 40, placeholder: 'Last name' }));
-    addInput(grid1, 'mi', 'M.I.', textInput(character && character.middleInitial, { maxLength: 4, placeholder: 'Middle initial' }));
-    addInput(grid1, 'dob', 'Date of birth', textInput(character && character.dob, { type: 'date' }));
-    const ageInput = textInput(character && character.age ? character.age : computeAge(character && character.dob), { type: 'number', readOnly: true, placeholder: 'Auto' });
-    ageInput.min = '0';
-    ageInput.max = '120';
-    addInput(grid1, 'age', 'Age', ageInput);
-    addSelect(grid1, 'sex', 'Sex', [{ value: '', label: 'Select sex' }].concat(SEX_OPTIONS.map(function (s) { return { value: s, label: s }; })), (character && character.sex) || '');
-    addInput(grid1, 'aka', 'A.K.A.', textInput(character && character.aka, { maxLength: 80, placeholder: 'Also known as' }));
-    refs.dob.addEventListener('change', function () { refs.age.value = computeAge(refs.dob.value); });
-    refs.dob.addEventListener('input', function () { refs.age.value = computeAge(refs.dob.value); });
-    form.appendChild(identity);
+    // 身份信息
+    const idSec = el('div', 'civ-form-section');
+    idSec.appendChild(sectionTitle('Identity'));
+    const idGrid = el('div', 'civ-form-grid civ-form-grid-3');
+    const inputs = {
+        firstName: textControl('input', 'firstName', c.firstName, { placeholder: 'First name', maxlength: 40, required: true }),
+        lastName: textControl('input', 'lastName', c.lastName, { placeholder: 'Last name', maxlength: 40, required: true }),
+        middleInitial: textControl('input', 'middleInitial', c.middleInitial, { placeholder: 'K', maxlength: 3 }),
+        dob: textControl('input', 'dob', c.dob, { placeholder: 'YYYY-MM-DD', maxlength: 10 }),
+        sex: selectControl('sex', SEX_OPTIONS, c.sex || 'Unspecified'),
+        hair: selectControl('hairColor', HAIR_OPTIONS, c.hairColor || 'Brown'),
+        eyes: selectControl('eyeColor', EYE_OPTIONS, c.eyeColor || 'Brown'),
+        height: textControl('input', 'height', c.height, { placeholder: 'e.g. 5\' 9"', maxlength: 20 }),
+        weight: textControl('input', 'weight', c.weight, { placeholder: 'e.g. 165 lbs', maxlength: 20 })
+    };
+    idGrid.appendChild(makeField('First name', inputs.firstName));
+    idGrid.appendChild(makeField('Last name', inputs.lastName));
+    idGrid.appendChild(makeField('Middle initial', inputs.middleInitial));
+    idGrid.appendChild(makeField('Date of birth', inputs.dob));
+    idGrid.appendChild(makeField('Sex', inputs.sex));
+    idGrid.appendChild(makeField('Hair', inputs.hair));
+    idGrid.appendChild(makeField('Eyes', inputs.eyes));
+    idGrid.appendChild(makeField('Height', inputs.height));
+    idGrid.appendChild(makeField('Weight', inputs.weight));
+    idSec.appendChild(idGrid);
+    form.appendChild(idSec);
 
-    /* 体貌特征 */
-    const looks = el('div', 'civ-form-section');
-    looks.appendChild(el('div', 'civ-form-section-title', 'Description'));
-    const grid2 = el('div', 'civ-form-grid civ-form-grid-3');
-    looks.appendChild(grid2);
-    addInput(grid2, 'height', 'Height', textInput(character && character.height, { maxLength: 16, placeholder: 'e.g. 5 ft 10 in' }));
-    addInput(grid2, 'weight', 'Weight', textInput(character && character.weight, { maxLength: 16, placeholder: 'e.g. 165 lbs' }));
-    addInput(grid2, 'skinTone', 'Skin tone', textInput(character && character.skinTone, { maxLength: 30, placeholder: 'e.g. Light' }));
-    addSelect(grid2, 'hair', 'Hair color', [{ value: '', label: 'Select hair color' }].concat(HAIR_OPTIONS.map(function (s) { return { value: s, label: s }; })), (character && character.hairColor) || '');
-    addSelect(grid2, 'eye', 'Eye color', [{ value: '', label: 'Select eye color' }].concat(EYE_OPTIONS.map(function (s) { return { value: s, label: s }; })), (character && character.eyeColor) || '');
-    form.appendChild(looks);
+    // 住址
+    const addrSec = el('div', 'civ-form-section');
+    addrSec.appendChild(sectionTitle('Residence'));
+    const addrGrid = el('div', 'civ-form-grid');
+    inputs.residence = textControl('input', 'residence', c.residence, { placeholder: 'Street address', maxlength: 120 });
+    inputs.zipCode = textControl('input', 'zipCode', c.zipCode, { placeholder: 'Postal code', maxlength: 12 });
+    const residenceField = makeField('Street address', inputs.residence);
+    residenceField.classList.add('is-full');
+    addrGrid.appendChild(residenceField);
+    addrGrid.appendChild(makeField('Postal code', inputs.zipCode));
+    addrSec.appendChild(addrGrid);
+    form.appendChild(addrSec);
 
-    /* 居住与职业 */
-    const home = el('div', 'civ-form-section');
-    home.appendChild(el('div', 'civ-form-section-title', 'Residence & occupation'));
-    const grid3 = el('div', 'civ-form-grid civ-form-grid-3');
-    home.appendChild(grid3);
-    const residenceField = fieldWrap('Residence', textInput(character && character.residence, { maxLength: 120, placeholder: 'Street, city' }), { full: true });
-    refs.residence = residenceField.querySelector('input');
-    grid3.appendChild(residenceField);
-    addInput(grid3, 'zip', 'ZIP code', textInput(character && character.zipCode, { maxLength: 12, placeholder: 'ZIP code' }));
-    addInput(grid3, 'occupation', 'Occupation', textInput(character && character.occupation, { maxLength: 60, placeholder: 'Occupation' }));
-    form.appendChild(home);
+    const errorLine = el('div', 'civ-results-note');
+    errorLine.hidden = true;
+    form.appendChild(errorLine);
 
-    /* 紧急联系人 */
-    const contact = el('div', 'civ-form-section');
-    contact.appendChild(el('div', 'civ-form-section-title', 'Emergency contact'));
-    const grid4 = el('div', 'civ-form-grid civ-form-grid-3');
-    contact.appendChild(grid4);
-    addInput(grid4, 'emergencyContact', 'Emergency contact', textInput(character && character.emergencyContact, { maxLength: 80, placeholder: 'Full name' }));
-    addInput(grid4, 'relationship', 'Relationship', textInput(character && character.relationship, { maxLength: 40, placeholder: 'e.g. Spouse' }));
-    addInput(grid4, 'contactNumber', 'Contact number', textInput(character && character.contactNumber, { maxLength: 30, inputMode: 'tel', placeholder: 'Phone number' }));
-    form.appendChild(contact);
-
-    /* 底部按钮 */
-    const footSplit = el('div', 'civ-modal-foot-split');
-    const leftGroup = el('div');
+    const actions = el('div', 'civ-modal-foot-right');
     if (isEdit) {
-        const removeBtn = el('button', 'civ-btn civ-btn-ghost-danger');
+        const removeBtn = el('button', 'civ-btn civ-btn-ghost-danger', 'Remove');
         removeBtn.type = 'button';
-        removeBtn.innerHTML = iconSvg('trash', 14) + ' Remove';
-        removeBtn.addEventListener('click', function () { closeModal(true); openConfirmRemove(character); });
-        leftGroup.appendChild(removeBtn);
+        removeBtn.addEventListener('click', function () { openConfirmRemove(c); });
+        actions.appendChild(removeBtn);
     }
-    footSplit.appendChild(leftGroup);
-    const rightGroup = el('div', 'civ-modal-foot-right');
-    const cancelBtn = el('button', 'civ-btn');
-    cancelBtn.type = 'button';
-    cancelBtn.textContent = 'Cancel';
-    cancelBtn.addEventListener('click', function () { closeModal(); });
-    const saveBtn = el('button', 'civ-btn civ-btn-primary');
+    const cancelBtn = closeButton('Cancel');
+    const saveBtn = el('button', 'civ-btn civ-btn-primary', isEdit ? 'Save changes' : 'Create citizen');
     saveBtn.type = 'submit';
-    saveBtn.setAttribute('form', 'civCharForm');
-    saveBtn.innerHTML = iconSvg('check', 15) + (isEdit ? ' Save changes' : ' Add citizen');
-    rightGroup.appendChild(cancelBtn);
-    rightGroup.appendChild(saveBtn);
-    footSplit.appendChild(rightGroup);
+    actions.appendChild(cancelBtn);
+    actions.appendChild(saveBtn);
 
-    form.addEventListener('submit', function (e) {
+    form.addEventListener('submit', async function (e) {
         e.preventDefault();
-        saveCharacter();
-    });
-
-    async function saveCharacter() {
+        if (saveBtn.disabled) { return; }
         const payload = {
-            firstName: refs.firstName.value.trim(),
-            lastName: refs.lastName.value.trim(),
-            middleInitial: refs.mi.value.trim(),
-            dob: refs.dob.value,
-            age: refs.age.value,
-            sex: refs.sex.value,
-            aka: refs.aka.value.trim(),
-            residence: refs.residence.value.trim(),
-            zipCode: refs.zip.value.trim(),
-            occupation: refs.occupation.value.trim(),
-            height: refs.height.value.trim(),
-            weight: refs.weight.value.trim(),
-            skinTone: refs.skinTone.value.trim(),
-            hairColor: refs.hair.value,
-            eyeColor: refs.eye.value,
-            emergencyContact: refs.emergencyContact.value.trim(),
-            relationship: refs.relationship.value.trim(),
-            contactNumber: refs.contactNumber.value.trim(),
-            photo: draft.photo
+            firstName: inputs.firstName.value.trim(),
+            lastName: inputs.lastName.value.trim(),
+            middleInitial: inputs.middleInitial.value.trim(),
+            dob: inputs.dob.value.trim(),
+            sex: inputs.sex.value,
+            hairColor: inputs.hair.value,
+            eyeColor: inputs.eyes.value,
+            height: inputs.height.value.trim(),
+            weight: inputs.weight.value.trim(),
+            residence: inputs.residence.value.trim(),
+            zipCode: inputs.zipCode.value.trim(),
+            photo: photoData || ''
         };
         if (!payload.firstName || !payload.lastName) {
-            toast('First and last name are required', 'error');
-            (payload.firstName ? refs.lastName : refs.firstName).focus();
+            errorLine.hidden = false;
+            errorLine.textContent = 'First name and last name are required.';
+            inputs.firstName.focus();
             return;
         }
-        if (saveBtn.disabled) { return; }
         saveBtn.disabled = true;
-        const original = saveBtn.innerHTML;
-        saveBtn.textContent = 'Saving…';
+        saveBtn.textContent = isEdit ? 'Saving…' : 'Creating…';
         try {
-            const res = await api('character/save', { body: { id: isEdit ? character.id : undefined, character: payload } });
-            state.characters = res.characters || state.characters;
-            state.selectedId = (res.character && res.character.id) || state.selectedId;
-            storeSet(SELECT_KEY, state.selectedId);
-            resetLookup();
-            ensureEmergencyDefaults(true);
-            closeModal(true);
-            toast(isEdit ? 'Citizen updated' : 'Citizen created');
-            renderToolbar();
-            renderActivePanel();
+            const data = await api('character/save', {
+                body: isEdit ? { id: c.id, character: payload } : { character: payload }
+            });
+            if (data.character && !isEdit) {
+                state.selectedId = data.character.id;
+                storeSet(SELECT_KEY, state.selectedId);
+                resetLookup();
+            }
+            closeModal();
+            await loadData({ toast: isEdit ? 'Character updated' : 'Citizen created' });
         } catch (err) {
+            errorLine.hidden = false;
+            errorLine.textContent = err.message || 'Could not save character';
             saveBtn.disabled = false;
-            saveBtn.innerHTML = original;
-            toast(err.message || 'Could not save citizen', 'error');
+            saveBtn.textContent = isEdit ? 'Save changes' : 'Create citizen';
         }
-    }
+    });
 
     openModal({
-        title: isEdit ? 'Edit citizen' : 'New citizen',
-        subtitle: isEdit ? 'Update the profile for ' + fullName(character) + '.' : 'Fill in the details for your new civilian character.',
+        title: isEdit ? 'Manage character' : 'New citizen',
+        subtitle: isEdit ? 'Update identity and residence details for ' + fullName(c) : 'Create a civilian character to use Online Services',
         body: form,
-        footer: footSplit
+        footer: footSplit([], [actions])
     });
 }
 
-/* ---------- 移除市民 ---------- */
 function openConfirmRemove(character) {
-    const body = el('p', 'civ-modal-text', 'Remove ' + fullName(character) + '? This also deletes their submitted requests and 911 calls from this browser. This cannot be undone.');
-    const footer = el('div', 'civ-modal-foot-right');
-    const cancelBtn = el('button', 'civ-btn');
-    cancelBtn.type = 'button';
-    cancelBtn.textContent = 'Cancel';
-    cancelBtn.addEventListener('click', function () { closeModal(); });
-    const removeBtn = el('button', 'civ-btn civ-btn-danger');
+    const body = el('div', 'civ-char-form');
+    const p = el('p', 'civ-modal-text');
+    p.textContent = 'Remove ' + fullName(character) + ' and all linked requests from this browser? This cannot be undone.';
+    body.appendChild(p);
+    const actions = el('div', 'civ-modal-foot-right');
+    const cancelBtn = closeButton('Cancel', function () { openCharacterModal(character); });
+    const removeBtn = el('button', 'civ-btn civ-btn-danger', 'Remove citizen');
     removeBtn.type = 'button';
-    removeBtn.innerHTML = iconSvg('trash', 14) + ' Remove citizen';
     removeBtn.addEventListener('click', async function () {
-        if (removeBtn.disabled) { return; }
         removeBtn.disabled = true;
-        removeBtn.textContent = 'Removing…';
         try {
-            const res = await api('character/remove', { body: { id: character.id } });
-            state.characters = res.characters || [];
-            if (state.selectedId === character.id) {
-                const saved = storeGet(SELECT_KEY);
-                const found = state.characters.find(function (c) { return c.id === saved; }) || state.characters[0];
-                state.selectedId = found ? found.id : '';
-            }
-            if (state.selectedId) { storeSet(SELECT_KEY, state.selectedId); }
-            state.submissions = state.submissions.filter(function (s) { return s.characterId !== character.id; });
+            await api('character/remove', { body: { id: character.id } });
+            if (state.selectedId === character.id) { state.selectedId = ''; }
             resetLookup();
-            ensureEmergencyDefaults(true);
-            closeModal(true);
-            toast('Citizen removed');
-            renderToolbar();
-            renderActivePanel();
+            closeModal();
+            await loadData({ toast: 'Citizen removed' });
         } catch (err) {
-            removeBtn.disabled = false;
-            removeBtn.innerHTML = iconSvg('trash', 14) + ' Remove citizen';
             toast(err.message || 'Could not remove citizen', 'error');
+            removeBtn.disabled = false;
         }
     });
-    footer.appendChild(cancelBtn);
-    footer.appendChild(removeBtn);
-    openModal({ title: 'Remove citizen', subtitle: 'This action cannot be undone.', size: 'sm', body: body, footer: footer });
+    actions.appendChild(cancelBtn);
+    actions.appendChild(removeBtn);
+    openModal({
+        title: 'Remove character',
+        subtitle: fullName(character),
+        size: 'sm',
+        body: body,
+        footer: actions
+    });
 }
 
-/* ---------- 服务申请（驾照 / 车辆 / 自定义报告） ---------- */
-function openServiceModal(def) {
+function openSwitchModal() {
+    const body = el('div', 'civ-char-list');
+    if (!state.characters.length) {
+        body.innerHTML = '<div class="civ-results-note">No citizens yet. Create one to get started.</div>';
+    } else {
+        state.characters.forEach(function (c) {
+            const item = el('button', 'civ-char-item' + (c.id === state.selectedId ? ' is-active' : ''));
+            item.type = 'button';
+            const avatar = el('span', 'civ-char-item-avatar');
+            if (c.photo) {
+                const img = el('img');
+                img.src = c.photo;
+                img.alt = '';
+                avatar.appendChild(img);
+            } else {
+                avatar.innerHTML = iconSvg('user', 17);
+            }
+            item.appendChild(avatar);
+            const name = el('span', 'civ-char-item-name', fullName(c));
+            item.appendChild(name);
+            item.appendChild(el('span', 'civ-char-item-meta', c.residence || shortId(c.id)));
+            item.addEventListener('click', function () {
+                state.selectedId = c.id;
+                storeSet(SELECT_KEY, c.id);
+                resetLookup();
+                closeModal();
+                renderAll();
+            });
+            body.appendChild(item);
+        });
+    }
+    const actions = el('div', 'civ-modal-foot-right');
+    const newBtn = el('button', 'civ-btn civ-btn-primary', 'New citizen');
+    newBtn.type = 'button';
+    newBtn.innerHTML = iconSvg('plus', 15) + ' New citizen';
+    newBtn.addEventListener('click', function () { openCharacterModal(null); });
+    actions.appendChild(newBtn);
+    openModal({
+        title: 'Switch character',
+        subtitle: 'Choose which citizen to manage in Online Services',
+        size: 'sm',
+        body: body,
+        footer: actions
+    });
+}
+
+/* ---------- 服务申请（驾照 / 车辆 / 报告） ---------- */
+function openServiceModal(opts) {
     const c = selectedCharacter();
     if (!c) { return; }
-    const kind = def.kind;
-    const template = kind === 'report' ? state.templates.find(function (t) { return t.id === def.templateId; }) : null;
-    if (kind === 'report' && !template) { toast('Record type not available', 'error'); return; }
-
-    let title = 'Driver License';
-    let subtitle = 'Submit a driver license application for ' + fullName(c) + '.';
-    if (kind === 'vehicle') { title = 'Vehicle Registration'; subtitle = 'Register a vehicle for ' + fullName(c) + '.'; }
-    if (kind === 'report') { title = template.name; subtitle = 'File a ' + template.name + ' for ' + fullName(c) + '.'; }
-
-    const form = el('form');
+    const kind = opts.kind;
+    const form = el('form', 'civ-char-form');
     form.noValidate = true;
-    form.className = 'civ-char-form';
-    form.id = 'civServiceForm';
-
-    const summary = el('div', 'civ-record-summary');
-    const sName = serverNameById(state.serverId);
-    summary.innerHTML = '<strong>' + esc(fullName(c)) + '</strong>'
-        + '<span class="mono-sep"></span><span>' + esc(shortId(c.id)) + '</span>'
-        + (sName ? '<span class="mono-sep"></span><span>' + esc(sName) + '</span>' : '');
-    form.appendChild(summary);
-
-    const grid = el('div', 'civ-form-grid');
-    form.appendChild(grid);
-    const controls = {};
+    const inputs = {};
+    const errorLine = el('div', 'civ-results-note');
+    errorLine.hidden = true;
+    let title = opts.title || '';
+    let subtitle = '';
 
     if (kind === 'license') {
-        const sc = selectControl(LICENSE_CLASSES.map(function (v) { return { value: v, label: v }; }), LICENSE_CLASSES[0]);
-        controls.licenseClass = sc.sel;
-        grid.appendChild(fieldWrap('License class *', sc.wrap));
-        const endorsements = textInput('', { maxLength: 120, placeholder: 'e.g. None' });
-        controls.endorsements = endorsements;
-        grid.appendChild(fieldWrap('Endorsements', endorsements));
-        const restrictions = textInput('', { maxLength: 120, placeholder: 'e.g. Corrective lenses' });
-        controls.restrictions = restrictions;
-        grid.appendChild(fieldWrap('Restrictions', restrictions));
-        const notes = textArea('', { maxLength: 500, rows: 3, placeholder: 'Anything else the DMV should know?' });
-        controls.notes = notes;
-        grid.appendChild(fieldWrap('Notes', notes, { full: true }));
+        title = title || 'Driver license';
+        subtitle = 'Submit a driver license request for ' + fullName(c);
+        form.appendChild(sectionTitle('Driver license'));
+        const grid = el('div', 'civ-form-grid');
+        inputs.licenseClass = selectControl('licenseClass', LICENSE_CLASSES, 'Class C — Standard');
+        inputs.endorsements = textControl('input', 'endorsements', '', { placeholder: 'None', maxlength: 120 });
+        inputs.restrictions = textControl('input', 'restrictions', '', { placeholder: 'None', maxlength: 120 });
+        inputs.notes = textControl('textarea', 'notes', '', { placeholder: 'Anything the reviewer should know', maxlength: 500, rows: 4 });
+        grid.appendChild(makeField('License class', inputs.licenseClass));
+        grid.appendChild(makeField('Endorsements', inputs.endorsements));
+        grid.appendChild(makeField('Restrictions', inputs.restrictions));
+        const notesField = makeField('Notes', inputs.notes);
+        notesField.classList.add('is-full');
+        grid.appendChild(notesField);
+        form.appendChild(grid);
     } else if (kind === 'vehicle') {
-        const plate = textInput('', { maxLength: 16, placeholder: 'e.g. 8ABC123' });
-        controls.plate = plate;
-        grid.appendChild(fieldWrap('License plate *', plate));
-        const make = textInput('', { maxLength: 40, placeholder: 'e.g. Bravado' });
-        controls.make = make;
-        grid.appendChild(fieldWrap('Make *', make));
-        const model = textInput('', { maxLength: 40, placeholder: 'e.g. Buffalo' });
-        controls.model = model;
-        grid.appendChild(fieldWrap('Model', model));
-        const year = textInput('', { type: 'number', maxLength: 4, placeholder: 'e.g. 2024' });
-        year.min = '1900';
-        year.max = '2100';
-        controls.year = year;
-        grid.appendChild(fieldWrap('Year', year));
-        const color = textInput('', { maxLength: 30, placeholder: 'e.g. Black' });
-        controls.color = color;
-        grid.appendChild(fieldWrap('Color', color));
-        const vin = textInput('', { maxLength: 30, placeholder: 'Vehicle identification number' });
-        controls.vin = vin;
-        grid.appendChild(fieldWrap('VIN', vin));
-        const notes = textArea('', { maxLength: 500, rows: 3, placeholder: 'Anything else the DMV should know?' });
-        controls.notes = notes;
-        grid.appendChild(fieldWrap('Notes', notes, { full: true }));
-    } else {
-        const defs = Array.isArray(template.fields) ? template.fields : [];
-        if (!defs.length) {
-            grid.appendChild(el('p', 'civ-hint', 'This report type has no fields configured.'));
-        }
-        defs.forEach(function (f) {
-            const key = f.key;
-            if (f.type === 'checkbox') {
-                const row = el('label', 'civ-check-row');
-                const cb = el('input');
-                cb.type = 'checkbox';
-                row.appendChild(cb);
-                row.appendChild(el('span', null, f.label + (f.required ? ' *' : '')));
-                controls[key] = cb;
-                grid.appendChild(fieldWrap(f.label + (f.required ? ' *' : ''), row, { full: true }));
-                const labels = grid.lastChild.querySelectorAll('label');
-                if (labels.length > 1) { labels[0].style.display = 'none'; }
-                return;
-            }
+        title = title || 'Vehicle registration';
+        subtitle = 'Register or renew a vehicle for ' + fullName(c);
+        form.appendChild(sectionTitle('Vehicle'));
+        const grid = el('div', 'civ-form-grid civ-form-grid-3');
+        inputs.plate = textControl('input', 'plate', '', { placeholder: 'ABC1234', maxlength: 16, required: true });
+        inputs.make = textControl('input', 'make', '', { placeholder: 'Karin', maxlength: 40, required: true });
+        inputs.model = textControl('input', 'model', '', { placeholder: 'Dilettante', maxlength: 40 });
+        inputs.year = textControl('input', 'year', '', { placeholder: '2024', maxlength: 4 });
+        inputs.color = textControl('input', 'color', '', { placeholder: 'Silver', maxlength: 30 });
+        inputs.vin = textControl('input', 'vin', '', { placeholder: '17-character VIN', maxlength: 30 });
+        grid.appendChild(makeField('Plate', inputs.plate));
+        grid.appendChild(makeField('Make', inputs.make));
+        grid.appendChild(makeField('Model', inputs.model));
+        grid.appendChild(makeField('Year', inputs.year));
+        grid.appendChild(makeField('Color', inputs.color));
+        grid.appendChild(makeField('VIN', inputs.vin));
+        form.appendChild(grid);
+        form.appendChild(makeField('Notes', textControl('textarea', 'notes', '', { placeholder: 'Optional', maxlength: 500, rows: 3 }), { full: true }));
+    } else if (kind === 'report') {
+        const tpl = state.templates.find(function (t) { return t.id === opts.templateId; }) || state.templates[0];
+        if (!tpl) { toast('No report types configured', 'error'); return; }
+        opts.templateId = tpl.id;
+        title = tpl.name || 'Report';
+        subtitle = 'File a report for ' + fullName(c);
+        form.appendChild(sectionTitle('Report details'));
+        const grid = el('div', 'civ-form-grid');
+        (tpl.fields || []).forEach(function (def) {
             let control;
-            if (f.type === 'textarea') { control = textArea('', { maxLength: 1000, rows: 3, placeholder: f.label }); }
-            else if (f.type === 'number') { control = textInput('', { type: 'number', inputMode: 'decimal', placeholder: f.label }); }
-            else if (f.type === 'date') { control = textInput('', { type: 'date' }); }
-            else { control = textInput('', { maxLength: 200, placeholder: f.label }); }
-            controls[key] = control;
-            grid.appendChild(fieldWrap(f.label + (f.required ? ' *' : ''), control, { full: f.type === 'textarea' }));
+            if (def.type === 'textarea') {
+                control = textControl('textarea', def.key, '', { placeholder: def.label, maxlength: 1000, rows: 4, required: def.required });
+            } else if (def.type === 'checkbox') {
+                control = checkControl(def.key, def.label, false);
+            } else {
+                const type = def.type === 'number' ? 'number' : (def.type === 'date' ? 'date' : 'text');
+                control = textControl('input', def.key, '', { placeholder: def.label, maxlength: 200, required: def.required });
+                control.type = type;
+            }
+            inputs[def.key] = control;
+            if (def.type === 'textarea' || def.type === 'checkbox') {
+                grid.appendChild(control);
+            } else {
+                grid.appendChild(makeField(def.label + (def.required ? ' *' : ''), control));
+            }
         });
+        form.appendChild(grid);
     }
 
-    const footer = el('div', 'civ-modal-foot-right');
-    const cancelBtn = el('button', 'civ-btn');
-    cancelBtn.type = 'button';
-    cancelBtn.textContent = 'Cancel';
-    cancelBtn.addEventListener('click', function () { closeModal(); });
-    const submitBtn = el('button', 'civ-btn civ-btn-primary');
+    form.appendChild(errorLine);
+
+    const actions = el('div', 'civ-modal-foot-right');
+    const cancelBtn = closeButton('Cancel');
+    const submitBtn = el('button', 'civ-btn civ-btn-primary', kind === 'report' ? 'Submit report' : 'Submit request');
     submitBtn.type = 'submit';
-    submitBtn.setAttribute('form', 'civServiceForm');
-    submitBtn.innerHTML = iconSvg('check', 15) + (kind === 'report' ? ' Submit report' : ' Submit request');
-    footer.appendChild(cancelBtn);
-    footer.appendChild(submitBtn);
+    actions.appendChild(cancelBtn);
+    actions.appendChild(submitBtn);
 
-    form.addEventListener('submit', function (e) {
+    form.addEventListener('submit', async function (e) {
         e.preventDefault();
-        submit();
-    });
-
-    async function submit() {
         if (submitBtn.disabled) { return; }
         const fields = {};
-        if (kind === 'license') {
-            fields.licenseClass = controls.licenseClass.value.trim();
-            fields.endorsements = controls.endorsements.value.trim();
-            fields.restrictions = controls.restrictions.value.trim();
-            fields.notes = controls.notes.value.trim();
-            if (!fields.licenseClass) { toast('License class is required', 'error'); return; }
-        } else if (kind === 'vehicle') {
-            fields.plate = controls.plate.value.trim();
-            fields.make = controls.make.value.trim();
-            fields.model = controls.model.value.trim();
-            fields.year = controls.year.value.trim();
-            fields.color = controls.color.value.trim();
-            fields.vin = controls.vin.value.trim();
-            fields.notes = controls.notes.value.trim();
-            if (!fields.plate || !fields.make) { toast('License plate and make are required', 'error'); return; }
-        } else {
-            const missing = [];
-            (template.fields || []).forEach(function (f) {
-                const ctrl = controls[f.key];
-                if (!ctrl) { return; }
-                if (f.type === 'checkbox') {
-                    fields[f.key] = !!ctrl.checked;
-                    if (f.required && !ctrl.checked) { missing.push(f.label); }
-                } else {
-                    const val = ctrl.value.trim();
-                    fields[f.key] = val;
-                    if (f.required && !val) { missing.push(f.label); }
-                }
-            });
-            if (missing.length) { toast('Required fields: ' + missing.join(', '), 'error'); return; }
+        Object.keys(inputs).forEach(function (key) {
+            const node = inputs[key];
+            if (node.type === 'checkbox') { fields[key] = node.checked; }
+            else { fields[key] = node.value.trim(); }
+        });
+        if (kind === 'license' && !fields.licenseClass) {
+            errorLine.hidden = false;
+            errorLine.textContent = 'Please choose a license class.';
+            return;
+        }
+        if (kind === 'vehicle' && (!fields.plate || !fields.make)) {
+            errorLine.hidden = false;
+            errorLine.textContent = 'Plate and make are required.';
+            return;
         }
         submitBtn.disabled = true;
-        const original = submitBtn.innerHTML;
         submitBtn.textContent = 'Submitting…';
         try {
-            await api('report', { body: { characterId: c.id, serverId: state.serverId, kind: kind, templateId: template ? template.id : '', fields: fields } });
-            closeModal(true);
-            toast(title + ' submitted');
+            const payload = { characterId: c.id, serverId: state.serverId, kind: kind, fields: fields };
+            if (kind === 'report') { payload.templateId = opts.templateId; }
+            await api('report', { body: payload });
+            closeModal();
             resetLookup();
-            state.tab = 'records';
-            await loadData({ silent: true });
+            await loadData({ toast: kind === 'report' ? 'Report submitted' : 'Request submitted' });
         } catch (err) {
+            errorLine.hidden = false;
+            errorLine.textContent = err.message || 'Could not submit request';
             submitBtn.disabled = false;
-            submitBtn.innerHTML = original;
-            toast(err.message || 'Could not submit request', 'error');
+            submitBtn.textContent = kind === 'report' ? 'Submit report' : 'Submit request';
         }
-    }
+    });
 
-    openModal({ title: title, subtitle: subtitle, body: form, footer: footer });
+    openModal({ title: title, subtitle: subtitle, body: form, footer: footSplit([], [actions]) });
 }
 
-/* ---------- 记录详情 ---------- */
-function openRecordDetail(result) {
-    const body = el('div');
-    body.style.display = 'flex';
-    body.style.flexDirection = 'column';
-    body.style.gap = '16px';
+/* ---------- 详情弹层 ---------- */
+function detailList(items) {
+    const list = el('div', 'civ-detail-list');
+    items.forEach(function (item) {
+        const cell = el('div', 'civ-detail' + (item.full ? ' is-full' : ''));
+        cell.appendChild(el('span', null, item.label));
+        const strong = el('strong', item.value ? '' : 'is-empty', item.value || '—');
+        cell.appendChild(strong);
+        list.appendChild(cell);
+    });
+    return list;
+}
 
+function openLicenseDetails(c) {
+    const lic = licenseInfo(c);
+    const body = el('div', 'civ-char-form');
+    body.appendChild(detailList([
+        { label: 'Name', value: fullName(c) },
+        { label: 'License number', value: lic.number },
+        { label: 'Class', value: lic.classLabel },
+        { label: 'Status', value: lic.status },
+        { label: 'Issued', value: lic.issued },
+        { label: 'Expires', value: lic.expires },
+        { label: 'Endorsements', value: lic.endorsements },
+        { label: 'Restrictions', value: lic.restrictions },
+        { label: 'Date of birth', value: c.dob || '' },
+        { label: 'Address', value: [c.residence, c.zipCode].filter(Boolean).join(', ') }
+    ]));
+    if (lic.latest) {
+        body.appendChild(el('p', 'civ-modal-text', 'Latest application submitted ' + fmtDateTime(lic.latest.createdAt) + ' · ' + lic.latest.status));
+    }
+    const actions = el('div', 'civ-modal-foot-right');
+    const closeBtn = closeButton('Close');
+    const renewBtn = el('button', 'civ-btn civ-btn-primary', 'Renew license');
+    renewBtn.type = 'button';
+    renewBtn.addEventListener('click', function () { openServiceModal({ kind: 'license', title: 'Renew driver license' }); });
+    actions.appendChild(closeBtn);
+    actions.appendChild(renewBtn);
+    openModal({ title: 'Driver license details', subtitle: 'License number ' + lic.number, body: body, footer: footSplit([], [actions]) });
+}
+
+function openVehicleDetails(c, idx) {
+    const v = vehicleList(c)[idx];
+    if (!v) { return; }
+    const body = el('div', 'civ-char-form');
+    body.appendChild(detailList([
+        { label: 'Vehicle', value: [v.year, v.make, v.model].filter(Boolean).join(' ') },
+        { label: 'Plate', value: v.plate },
+        { label: 'VIN', value: v.vin },
+        { label: 'Color', value: v.color },
+        { label: 'Registration expires', value: v.expires },
+        { label: 'Status', value: v.status },
+        { label: 'Registered', value: fmtDateTime(v.createdAt) },
+        { label: 'Registered to', value: fullName(c) }
+    ]));
+    const actions = el('div', 'civ-modal-foot-right');
+    actions.appendChild(closeButton('Close'));
+    openModal({ title: 'Vehicle details', subtitle: v.plate, body: body, footer: footSplit([], [actions]) });
+}
+
+function openVehicleEdit(c, idx) {
+    const v = vehicleList(c)[idx];
+    if (!v) { return; }
+    openServiceModal({ kind: 'vehicle', title: 'Edit vehicle · ' + v.plate });
+    // 预填最近一次车辆提交的数据
+    setTimeout(function () {
+        const modal = document.querySelector('#modalRoot .civ-modal form');
+        if (!modal) { return; }
+        const f = v.submission.fields || {};
+        ['plate', 'make', 'model', 'year', 'color', 'vin', 'notes'].forEach(function (key) {
+            const input = modal.querySelector('[name="' + key + '"]');
+            if (input && f[key] !== undefined) { input.value = f[key]; }
+        });
+    }, 50);
+}
+
+function openStolenReport(c, plate) {
+    openEmergencyModal({
+        emergencyType: 'Police',
+        caller: fullName(c),
+        location: c.residence || '',
+        description: 'Vehicle stolen' + (plate ? ' — plate ' + plate : '') + '. Please file a report and BOLO.'
+    });
+}
+
+function openRecordDetail(r) {
+    const body = el('div', 'civ-char-form');
     const summary = el('div', 'civ-record-summary');
-    summary.innerHTML = '<span class="civ-result-label">' + esc(result.label) + '</span>'
-        + (result.status ? '<span class="civ-result-status">' + esc(result.status) + '</span>' : '')
-        + (result.createdAt ? '<span class="mono-sep"></span><span>' + esc(fmtDateTime(result.createdAt)) + '</span>' : '');
+    summary.innerHTML = '<strong>' + esc(r.label || 'Record') + '</strong><span>' + esc(r.status || '') + '</span><span>' + esc(fmtDateTime(r.createdAt)) + '</span>';
     body.appendChild(summary);
-
-    const fields = Array.isArray(result.fields) ? result.fields : [];
-    if (fields.length) {
-        const list = el('div', 'civ-detail-list');
-        fields.forEach(function (f) {
-            const full = String(f.value || '').length > 46;
-            list.insertAdjacentHTML('beforeend', detailHtml(f.label, f.value, full));
-        });
-        body.appendChild(list);
-    } else {
-        body.appendChild(el('p', 'civ-modal-text', 'No additional details were recorded.'));
-    }
-
-    const footer = el('div', 'civ-modal-foot-right');
-    const closeBtn = el('button', 'civ-btn');
-    closeBtn.type = 'button';
-    closeBtn.textContent = 'Close';
-    closeBtn.addEventListener('click', function () { closeModal(); });
-    footer.appendChild(closeBtn);
-
-    openModal({ title: result.title || result.label, subtitle: result.label, body: body, footer: footer });
+    const items = Array.isArray(r.fields) && r.fields.length
+        ? r.fields.map(function (f) { return { label: f.label, value: f.value }; })
+        : [{ label: 'Details', value: r.subtitle || r.title, full: true }];
+    body.appendChild(detailList(items));
+    const actions = el('div', 'civ-modal-foot-right');
+    actions.appendChild(closeButton('Close'));
+    openModal({ title: r.title || r.label || 'Record', subtitle: r.label || '', body: body, footer: footSplit([], [actions]) });
 }
 
-/* ---------- 标签切换与启动 ---------- */
-function switchTab(tab) {
-    if ((tab === 'records' || tab === 'emergency') && !selectedCharacter()) {
-        toast('Select or create a citizen first', 'error');
-        return;
-    }
-    state.tab = tab;
+function openLookupModal(query) {
+    const c = selectedCharacter();
+    if (!c) { return; }
+    state.lookup.characterId = c.id;
+    state.lookup.query = query || fullName(c);
+    state.lookup.searched = false;
+    state.tab = 'more';
     renderActivePanel();
+    const input = document.getElementById('lookupInput');
+    if (input) { input.value = state.lookup.query; }
+    performLookup();
 }
 
-function bindEvents() {
-    document.getElementById('refreshBtn').innerHTML = iconSvg('refresh', 17);
-    document.getElementById('newCitizenIcon').innerHTML = iconSvg('plus', 16);
-    document.getElementById('backIcon').innerHTML = iconSvg('arrow-left', 14);
+/* ---------- 911 呼叫 ---------- */
+function openEmergencyModal(prefill) {
+    const c = selectedCharacter();
+    if (!c) { toast('Select or create a citizen first', 'error'); return; }
+    const p = prefill || {};
+    const form = el('form', 'civ-char-form');
+    form.noValidate = true;
+    form.appendChild(sectionTitle('Call ' + state.emergencyNumber));
+    const grid = el('div', 'civ-form-grid');
+    const typeInput = selectControl('emergencyType', EMERGENCY_TYPES, p.emergencyType || 'Police');
+    const callerInput = textControl('input', 'caller', p.caller || fullName(c), { placeholder: 'Caller name', maxlength: 80, required: true });
+    const locationInput = textControl('input', 'location', p.location || c.residence || '', { placeholder: 'Where is the emergency?', maxlength: 120, required: true });
+    const descInput = textControl('textarea', 'description', p.description || '', { placeholder: 'What is happening?', maxlength: 500, rows: 4, required: true });
+    grid.appendChild(makeField('Emergency type', typeInput));
+    grid.appendChild(makeField('Caller name', callerInput));
+    const locField = makeField('Location', locationInput);
+    locField.classList.add('is-full');
+    grid.appendChild(locField);
+    const descField = makeField('Description', descInput);
+    descField.classList.add('is-full');
+    grid.appendChild(descField);
+    form.appendChild(grid);
+    const errorLine = el('div', 'civ-results-note');
+    errorLine.hidden = true;
+    form.appendChild(errorLine);
 
-    document.getElementById('serverSelect').addEventListener('change', function (e) {
-        state.serverId = e.target.value;
-        storeSet(SERVER_KEY, state.serverId);
-        if (state.tab === 'emergency') { renderEmergencyPanel(); }
+    const actions = el('div', 'civ-modal-foot-right');
+    const cancelBtn = closeButton('Cancel');
+    const sendBtn = el('button', 'civ-btn civ-btn-danger', 'Call ' + state.emergencyNumber + ' now');
+    sendBtn.type = 'submit';
+    sendBtn.innerHTML = iconSvg('phone', 15) + ' Call ' + state.emergencyNumber + ' now';
+    actions.appendChild(cancelBtn);
+    actions.appendChild(sendBtn);
+
+    form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        if (sendBtn.disabled) { return; }
+        const payload = {
+            characterId: c.id,
+            serverId: state.serverId,
+            emergencyType: typeInput.value,
+            caller: callerInput.value.trim(),
+            location: locationInput.value.trim(),
+            description: descInput.value.trim()
+        };
+        if (!payload.caller || !payload.location || !payload.description) {
+            errorLine.hidden = false;
+            errorLine.textContent = 'Caller, location and description are required.';
+            return;
+        }
+        sendBtn.disabled = true;
+        sendBtn.textContent = 'Connecting…';
+        try {
+            await api('emergency', { body: payload });
+            closeModal();
+            resetLookup();
+            await loadData({ toast: state.emergencyNumber + ' call received by dispatch' });
+        } catch (err) {
+            errorLine.hidden = false;
+            errorLine.textContent = err.message || 'Could not place the call';
+            sendBtn.disabled = false;
+            sendBtn.innerHTML = iconSvg('phone', 15) + ' Call ' + state.emergencyNumber + ' now';
+        }
     });
 
-    document.getElementById('citizenSelect').addEventListener('change', function (e) {
-        state.selectedId = e.target.value;
-        if (state.selectedId) { storeSet(SELECT_KEY, state.selectedId); }
-        resetLookup();
-        ensureEmergencyDefaults(true);
-        renderToolbar();
-        renderActivePanel();
+    openModal({
+        title: 'Call ' + state.emergencyNumber,
+        subtitle: 'Your call is routed to dispatch as an emergency record',
+        body: form,
+        footer: footSplit([], [actions])
     });
+}
 
-    document.getElementById('refreshBtn').addEventListener('click', function () {
-        loadData({ toast: 'Data refreshed' });
-    });
+function openFeedbackModal() {
+    const body = el('div', 'civ-char-form');
+    body.appendChild(el('p', 'civ-modal-text', 'Online Services is a community portal. For account, license or registration questions, contact a member of the Department of Motor Vehicles or dispatch through the T3 CAD admin panel.'));
+    body.appendChild(detailList([
+        { label: 'Community', value: (state.config.community && state.config.community.name) || 'T3 CAD' },
+        { label: 'Emergency number', value: state.emergencyNumber },
+        { label: 'Character limit', value: String(state.limits.maxCivilianCharacters || '—') }
+    ]));
+    const actions = el('div', 'civ-modal-foot-right');
+    actions.appendChild(closeButton('Close'));
+    openModal({ title: 'Feedback', subtitle: 'Help us improve Online Services', size: 'sm', body: body, footer: footSplit([], [actions]) });
+}
 
-    document.getElementById('newCitizenBtn').addEventListener('click', function () {
-        openCharacterModal(null);
-    });
-
+/* ---------- 初始化 ---------- */
+function bindGlobalEvents() {
     document.querySelectorAll('.civ-tab').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            if (btn.disabled) { return; }
-            switchTab(btn.dataset.tab);
-        });
+        btn.addEventListener('click', function () { switchTab(btn.dataset.tab); });
     });
+
+    const filter = document.getElementById('serviceFilter');
+    filter.addEventListener('input', function () {
+        state.filter = filter.value || '';
+        applyFilter();
+    });
+
+    const on = function (id, handler) {
+        const node = document.getElementById(id);
+        if (node) { node.addEventListener('click', handler); }
+    };
+    on('call911Btn', function () { openEmergencyModal(null); });
+    on('portalLookBtn', function () { window.location.href = '/'; });
+    on('manageCharBtn', function () {
+        const c = selectedCharacter();
+        if (c) { openCharacterModal(c); } else { openCharacterModal(null); }
+    });
+    on('switchCharBtn', openSwitchModal);
+    on('newCharBtn', function () { openCharacterModal(null); });
+    on('refreshBtn', function () { resetLookup(); loadData({ toast: 'Online services refreshed' }); });
+    on('feedbackBtn', openFeedbackModal);
 
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') { closeModal(); }
+        if (e.key === 'Escape' && modalCloser !== undefined) {
+            const root = document.getElementById('modalRoot');
+            if (root && !root.hidden) {
+                if (modalCloser) { modalCloser(); } else { closeModal(); }
+            }
+        }
+    });
+
+    const root = document.getElementById('modalRoot');
+    root.addEventListener('mousedown', function (e) {
+        if (e.target === root) {
+            if (modalCloser) { modalCloser(); } else { closeModal(); }
+        }
+    });
+
+    // 其它标签页变更角色后同步刷新
+    window.addEventListener('storage', function (e) {
+        if (e.key === SELECT_KEY && e.newValue && e.newValue !== state.selectedId) {
+            state.selectedId = e.newValue;
+            resetLookup();
+            renderAll();
+        }
+    });
+}
+
+function paintStaticIcons() {
+    const map = {
+        call911Icon: ['phone', 14],
+        crumbIcon: ['map-pin', 14],
+        refreshBtn: ['refresh', 14],
+        feedbackIcon: ['message', 15]
+    };
+    Object.keys(map).forEach(function (id) {
+        const node = document.getElementById(id);
+        if (node) { node.innerHTML = iconSvg(map[id][0], map[id][1]); }
     });
 }
 
 async function init() {
     state.clientId = ensureClientId();
-    bindEvents();
+    paintStaticIcons();
+    bindGlobalEvents();
     try {
-        const res = await fetch('/api/config');
-        state.config = await res.json();
+        const cfg = await fetch('/api/config').then(function (r) { return r.json(); });
+        state.config = cfg || {};
     } catch (err) {
         state.config = {};
     }
     applyBranding();
-    await loadData({});
+    await loadData();
 }
 
 init();

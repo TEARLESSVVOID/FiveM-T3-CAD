@@ -36,7 +36,7 @@
             "role": "Patrol and investigations",
             "color": "#5f7ea8",
             "visible": true,
-            "link": "/dept/police",
+            "link": "/police",
             "agencyId": ""
         },
         {
@@ -45,7 +45,7 @@
             "role": "Suppression and rescue",
             "color": "#b0603f",
             "visible": true,
-            "link": "/dept/fire",
+            "link": "/fire",
             "agencyId": ""
         },
         {
@@ -54,7 +54,7 @@
             "role": "Medical response",
             "color": "#5f9c82",
             "visible": true,
-            "link": "/dept/ems",
+            "link": "/ems",
             "agencyId": ""
         },
         {

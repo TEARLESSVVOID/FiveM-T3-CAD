@@ -1,222 +1,151 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dispatch Console — T3 CAD</title>
+    <title>T3 CAD — Dispatch Console</title>
     <link rel="icon" href="/media/images/server-logo.webp" type="image/webp">
-    <link rel="preload" href="/media/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/media/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/media/fonts/plex-sans-500.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/media/fonts/plex-mono-400.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/styles/themes.css">
-    <link rel="stylesheet" href="/styles/base.css">
     <link rel="stylesheet" href="/styles/dispatch.css">
 </head>
-<body class="dsp-body">
+<body class="dp-body">
+<div class="dp-app" id="dpApp">
+    <!-- 窗口标题栏 -->
+    <header class="dp-titlebar">
+        <span class="dp-win-title">T3 CAD - Dispatch Console</span>
+        <div class="dp-winbtns">
+            <button type="button" data-win="min" title="Minimize" aria-label="Minimize"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.6"/></svg></button>
+            <button type="button" data-win="max" title="Maximize" aria-label="Maximize"><svg width="12" height="12" viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
+            <button type="button" data-win="close" title="Close" aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.6"/></svg></button>
+        </div>
+    </header>
 
-<!-- ============================================================
-     调度台（进入流程已独立为 /dispatch/prep，完成后跳转到本页）
-     ============================================================ -->
-<div class="dsp-stage dsp-console is-active" id="stage-console" data-stage="console">
-    <div class="cad">
+    <!-- 主工具栏（大图标按钮） -->
+    <div class="dp-toolbar" id="dpToolbar"></div>
 
-        <!-- 顶部菜单栏 -->
-        <div class="cad-titlebar">
-            <div class="cad-menubar" id="cadMenu"></div>
-            <div class="cad-title-right">
-                <span class="cad-conn mono" id="cadConn"><i class="cad-conn-dot"></i>MDT pc-hf connected</span>
-                <button class="cad-winbtn" type="button" aria-label="Minimize"></button>
-                <button class="cad-winbtn" type="button" aria-label="Maximize"></button>
+    <!-- 状态行：忙碌模式 / 操作员 / 控制 -->
+    <div class="dp-statusrow">
+        <div class="dp-modebtns" id="dpModes">
+            <button type="button" class="dp-mode is-active" data-mode="busy">BUSY</button>
+            <button type="button" class="dp-mode" data-mode="standby">Standby</button>
+            <button type="button" class="dp-mode is-ghost" data-mode="busy">Busy</button>
+        </div>
+        <span class="dp-opinfo">Operator <b id="dpOperator">SAJOSM001</b></span>
+        <span class="dp-opinfo">Coverage <b class="dp-link" id="dpCoverage">CW</b></span>
+        <div class="dp-status-right">
+            <button type="button" class="dp-pill" id="dpLookBtn" title="Console look">Console look <b id="dpLookName">PulseSquare ▾</b></button>
+            <button type="button" class="dp-pill" id="dpSoundBtn" title="Toggle sound"><span id="dpSoundIco">▮▮</span> Sound <b>▾</b></button>
+            <button type="button" class="dp-sig100" id="dpSig100"><span class="dp-sig-ico">⊖</span> Signal 100</button>
+            <button type="button" class="dp-oosbtn" id="dpOos"><span class="dp-oos-ico">⊗</span> Out of Service</button>
+        </div>
+    </div>
+
+    <!-- 终端标签行 -->
+    <div class="dp-tabrow">
+        <div class="dp-termtab" role="tab" aria-selected="true">
+            <span class="dp-grip">⠿</span>
+            <span>Primary Dispatch Terminal</span>
+            <span class="dp-term-badge">1</span>
+            <span class="dp-term-edit">✎</span>
+        </div>
+        <button type="button" class="dp-termadd" id="dpTermAdd" title="New terminal">+</button>
+        <button type="button" class="dp-workspaces" id="dpWorkspaces"><span class="dp-ws-ico">▤</span> Workspaces <b>▾</b></button>
+    </div>
+
+    <!-- 三栏工作区 -->
+    <main class="dp-workspace">
+        <!-- 左：单位表 + 地图 -->
+        <section class="dp-col dp-col-left">
+            <div class="dp-panel dp-units-panel">
+                <div class="dp-panel-head">
+                    <span class="dp-head-title"><span class="dp-grip">⠿</span> UNITS (<b id="dpUnitCount">0</b>)</span>
+                    <span class="dp-head-actions">
+                        <button type="button" class="dp-head-pill" id="dpLogonBtn">Log On</button>
+                        <button type="button" class="dp-head-ico" id="dpUnitsPop" title="Pop out units">↗</button>
+                    </span>
+                </div>
+                <div class="dp-uhead"><span>Unit</span><span>Status</span><span>Time</span><span>CFS #</span><span>Location</span></div>
+                <div class="dp-ubody" id="dpUnitRows"></div>
             </div>
-        </div>
-
-        <!-- 事件标签栏 -->
-        <div class="cad-tabbar">
-            <button class="cad-tab is-active" id="cadTab" type="button">
-                <span id="cadTabLabel">Incident</span>
-                <span class="cad-tab-id mono" id="cadTabId">[—]</span>
-            </button>
-            <div class="cad-tabbar-right">
-                <button class="cad-iconbtn" id="cadNewTab" type="button" title="New event"></button>
-                <span class="cad-tabbar-sep" aria-hidden="true"></span>
-                <span class="cad-callnum mono" id="cadCallNum">Call # —</span>
+            <div class="dp-panel dp-map-panel">
+                <div class="dp-map" id="dpMapWrap">
+                    <div class="dp-map-stage" id="dpMapStage"></div>
+                    <div class="dp-map-search">
+                        <input id="dpMapSearch" type="text" placeholder="Go to postal, unit, or @place" autocomplete="off" aria-label="Go to postal, unit, or @place">
+                    </div>
+                    <div class="dp-map-zoom">
+                        <button type="button" data-mapzoom="in" title="Zoom in" aria-label="Zoom in">+</button>
+                        <button type="button" data-mapzoom="out" title="Zoom out" aria-label="Zoom out">−</button>
+                    </div>
+                    <button type="button" class="dp-dispatchmap" id="dpDispatchMap">DISPATCH MAP</button>
+                    <div class="dp-map-wm" aria-hidden="true">GTA V · T3 Tile Set</div>
+                </div>
             </div>
-        </div>
+        </section>
 
-        <!-- 主区：事件表单 + 地图（中间竖向分隔条可拖动调比例） -->
-        <div class="cad-main">
-            <section class="cad-pane cad-event-pane" data-pane="event">
-                <div class="cad-pane-head">
-                    <span>Dispatcher Event Information</span>
-                    <span class="cad-pane-tag mono" id="cadEventTag">NEW EVENT</span>
-                    <button class="cad-pane-max" data-max-pane="event" type="button" title="Maximize / restore (Alt+1)"></button>
+        <!-- 中：进行中 / 待处理呼叫 -->
+        <section class="dp-col dp-col-mid">
+            <div class="dp-panel dp-active-panel">
+                <div class="dp-panel-head">
+                    <span class="dp-head-title"><span class="dp-grip">⠿</span> ACTIVE INCIDENTS (<b id="dpActiveCount">0</b>)</span>
+                    <button type="button" class="dp-head-ico" id="dpActivePop" title="Pop out">↗</button>
                 </div>
-
-                <div class="cad-event-toolbar" id="cadEventToolbar">
-                    <button class="cad-tbtn" data-act="create" type="button">Create</button>
-                    <button class="cad-tbtn" data-act="update" type="button">Update</button>
-                    <button class="cad-tbtn" data-act="close" type="button">Close</button>
-                    <button class="cad-tbtn" data-act="select" type="button">Select</button>
-                    <button class="cad-tbtn" data-act="event" type="button">Event</button>
-                    <button class="cad-tbtn" data-act="ems" type="button">EMS</button>
-                    <button class="cad-tbtn cad-tbtn-alert" data-act="alert" type="button">ALERT</button>
-                    <button class="cad-tbtn cad-tbtn-primary" data-act="new" type="button">New Event</button>
+                <div class="dp-ihead dp-ihead-active">
+                    <span>P</span><span>#</span><span>Problem</span><span>Units</span><span>Dept</span><span>Location</span><span>Age</span>
                 </div>
-
-                <div class="cad-event-form">
-                    <div class="cad-field is-full">
-                        <label for="evLocation">Location</label>
-                        <input id="evLocation" type="text" maxlength="120" placeholder="Street address or landmark" autocomplete="off">
-                    </div>
-                    <div class="cad-field is-full">
-                        <label for="evCross">Cross St</label>
-                        <input id="evCross" type="text" maxlength="120" placeholder="Nearest cross street" autocomplete="off">
-                    </div>
-                    <div class="cad-field">
-                        <label for="evType">Type</label>
-                        <div class="cad-select-wrap">
-                            <select id="evType"></select>
-                            <span class="cad-select-caret" aria-hidden="true"></span>
-                        </div>
-                    </div>
-                    <div class="cad-field">
-                        <label for="evAgency">Agency Response</label>
-                        <div class="cad-select-wrap">
-                            <select id="evAgency"></select>
-                            <span class="cad-select-caret" aria-hidden="true"></span>
-                        </div>
-                    </div>
-                    <div class="cad-field">
-                        <label for="evSignature">Signature</label>
-                        <input id="evSignature" type="text" maxlength="60" placeholder="Reporting unit" autocomplete="off">
-                    </div>
-                    <div class="cad-field">
-                        <label for="evAgencyNum">Agency #</label>
-                        <input id="evAgencyNum" type="text" maxlength="24" class="mono" placeholder="Auto" autocomplete="off">
-                    </div>
-                    <div class="cad-field is-full">
-                        <label for="evRemarks">Remarks</label>
-                        <textarea id="evRemarks" rows="2" maxlength="500" placeholder="Additional notes dispatched to units"></textarea>
-                    </div>
-
-                    <div class="cad-event-subtable">
-                        <div class="cad-sub-head">
-                            <span>Agency Response</span><span>R-R-G</span><span>Event Number</span><span>Type</span>
-                        </div>
-                        <div class="cad-sub-rows" id="cadSubRows"></div>
-                        <div class="cad-sub-foot">
-                            <button class="cad-tbtn" data-act="summon" type="button">Summon Add Units</button>
-                        </div>
-                    </div>
-
-                    <div class="cad-field-row">
-                        <div class="cad-field">
-                            <label for="evAddress">Address</label>
-                            <input id="evAddress" type="text" maxlength="80" placeholder="Residence / owner" autocomplete="off">
-                        </div>
-                        <div class="cad-field">
-                            <label for="evPhone">Phone</label>
-                            <input id="evPhone" type="text" maxlength="30" class="mono" placeholder="Contact number" autocomplete="off">
-                        </div>
-                    </div>
-
-                    <div class="cad-event-run">
-                        <button class="cad-tbtn" data-act="reply" type="button">Run Reply</button>
-                        <button class="cad-tbtn" data-act="add" type="button">Add Unit</button>
-                        <span class="cad-run-hint mono" id="cadRunHint">No event selected</span>
-                    </div>
-                </div>
-            </section>
-
-            <div class="cad-split is-v" id="cadSplitTop" title="Drag to resize · double-click to reset"></div>
-
-            <section class="cad-pane cad-map-pane" data-pane="map">
-                <div class="cad-pane-head">
-                    <span>Map View</span>
-                    <span class="cad-map-clock mono" id="mapClock">--:--:--</span>
-                    <button class="cad-pane-max" data-max-pane="map" type="button" title="Maximize / restore (Alt+2)"></button>
-                </div>
-                <div class="cad-map-wrap" id="cadMap">
-                    <div class="cad-map-controls" data-map-static>
-                        <button class="cad-map-ctrl" id="mapZoomIn" type="button" title="Zoom in">+</button>
-                        <button class="cad-map-ctrl" id="mapZoomOut" type="button" title="Zoom out">−</button>
-                    </div>
-                    <div class="cad-map-legend mono" data-map-static>
-                        <span><i style="background:#5f7ea8"></i>Police</span>
-                        <span><i style="background:#b0603f"></i>Fire</span>
-                        <span><i style="background:#5f9c82"></i>EMS</span>
-                        <span><i style="background:#e2a33d"></i>Dispatch</span>
-                    </div>
-                    <div class="cad-map-attr mono">Map imagery © Rockstar Games · local tile pyramid</div>
-                </div>
-            </section>
-        </div>
-
-        <!-- 横向分隔条：拖动调整上下两行比例 -->
-        <div class="cad-split is-h" id="cadSplitRow" title="Drag to resize · double-click to reset"></div>
-
-        <!-- 底部：待处理事件 + 管控单位（中间竖向分隔条可拖动调比例） -->
-        <div class="cad-main cad-main-bottom">
-            <section class="cad-pane cad-pending-pane" data-pane="pending">
-                <div class="cad-pane-head">
-                    <span>Pending Events in Control Group : LSC</span>
-                    <span class="cad-pane-count mono" id="pendingCount">0</span>
-                    <button class="cad-pane-max" data-max-pane="pending" type="button" title="Maximize / restore (Alt+3)"></button>
-                </div>
-                <div class="cad-table-wrap">
-                    <table class="cad-table">
-                        <thead>
-                            <tr><th>Agency</th><th>R-R-G</th><th>Location</th><th>Event Number</th><th>Type</th></tr>
-                        </thead>
-                        <tbody id="pendingRows"></tbody>
-                    </table>
-                </div>
-            </section>
-
-            <div class="cad-split is-v" id="cadSplitBot" title="Drag to resize · double-click to reset"></div>
-
-            <section class="cad-pane cad-units-pane" data-pane="units">
-                <div class="cad-pane-head">
-                    <span>Units in Control Group : LSC</span>
-                    <span class="cad-pane-count mono" id="unitsCount">0</span>
-                    <button class="cad-pane-max" data-max-pane="units" type="button" title="Maximize / restore (Alt+4)"></button>
-                </div>
-                <div class="cad-table-wrap">
-                    <table class="cad-table cad-table-units">
-                        <thead>
-                            <tr><th>Unit</th><th>Type</th><th>Sp</th><th>Time</th><th>Event</th><th>Status</th><th>Location</th></tr>
-                        </thead>
-                        <tbody id="unitRows"></tbody>
-                    </table>
-                </div>
-            </section>
-        </div>
-
-        <!-- 底部状态栏 -->
-        <div class="cad-statusbar">
-            <div class="cad-status-left">
-                <span class="cad-status-conn"><i class="cad-status-dot"></i>MDT pc-hf connected</span>
-                <span class="cad-status-sep" aria-hidden="true"></span>
-                <span class="mono" id="cadStatusDesk">Position: Desk 1 (LSC/D10)</span>
-                <span class="cad-status-sep" aria-hidden="true"></span>
-                <span class="mono">Operator: <span id="cadStatusOperator">Unassigned</span></span>
+                <div class="dp-ibody" id="dpActiveRows"></div>
             </div>
-            <div class="cad-status-right">
-                <button class="cad-soundbtn" id="cadSound" type="button" title="Toggle notification sounds"></button>
-                <span class="cad-status-sep" aria-hidden="true"></span>
-                <span class="cad-status-pending mono">Pending: <b id="cadStatusPending">0</b></span>
-                <span class="cad-status-available mono">Available: <b id="cadStatusAvailable">0</b></span>
-                <span class="cad-status-sep" aria-hidden="true"></span>
-                <span class="mono" id="cadStatusDuty">On duty 00:00:00</span>
-                <span class="cad-status-sep" aria-hidden="true"></span>
-                <span class="mono" id="cadStatusTime">--:--:--</span>
+            <div class="dp-panel dp-pending-panel">
+                <div class="dp-panel-head">
+                    <span class="dp-head-title"><span class="dp-grip">⠿</span> PENDING / UNASSIGNED (<b id="dpPendingCount">0</b>)</span>
+                    <button type="button" class="dp-head-ico" id="dpPendingPop" title="Pop out">↗</button>
+                </div>
+                <div class="dp-ihead dp-ihead-pending">
+                    <span>P</span><span>#</span><span>Type</span><span>Dept</span><span>Location</span><span>Age</span>
+                </div>
+                <div class="dp-ibody" id="dpPendingRows"></div>
             </div>
-        </div>
+        </section>
 
-        <div class="dsp-toasts" id="dspToast" aria-live="polite"></div>
+        <!-- 右：事件详情 -->
+        <section class="dp-col dp-col-right">
+            <div class="dp-panel dp-detail-panel">
+                <div class="dp-panel-head">
+                    <span class="dp-head-title"><span class="dp-grip">⠿</span> INCIDENT DETAIL</span>
+                    <button type="button" class="dp-head-ico" id="dpDetailPop" title="Pop out">↗</button>
+                </div>
+                <div class="dp-detail" id="dpDetail"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 底部命令栏 -->
+    <div class="dp-cmdbar">
+        <span class="dp-cmdlabel">CMD&gt;</span>
+        <input id="dpCmdInput" type="text" placeholder="say it any order: 1864 traffic senora rd black bmw NMP305" autocomplete="off" aria-label="Command line">
+        <span class="dp-ticker" id="dpTicker"></span>
+        <span class="dp-clock" id="dpClock">00:00:00</span>
+        <span class="dp-date" id="dpDate">--/--/----</span>
+        <button type="button" class="dp-clockbtn" id="dpClockBtn" title="Alerts" aria-label="Alerts">◉</button>
+    </div>
+    <div class="dp-footbar">
+        <span class="dp-chip">Active: <b id="dpFootActive">0</b></span>
+        <span class="dp-chip">Pending: <b id="dpFootPending">0</b></span>
+        <span class="dp-chip">Units Avail: <b id="dpFootAvail">0</b></span>
+        <span class="dp-foot-space"></span>
+        <button type="button" class="dp-feedback" id="dpFeedback">Feedback</button>
+        <span class="dp-version">T3 CAD · v1.0</span>
     </div>
 </div>
+
+<!-- 通用弹窗 -->
+<div class="dp-overlay" id="dpOverlay" hidden>
+    <div class="dp-modal" id="dpModal" role="dialog" aria-modal="true" aria-labelledby="dpModalTitle">
+        <div class="dp-modal-head"><span id="dpModalTitle">Dialog</span><button type="button" class="dp-modal-x" id="dpModalClose" aria-label="Close">×</button></div>
+        <div class="dp-modal-body" id="dpModalBody"></div>
+    </div>
+</div>
+
+<div class="dp-toasts" id="dspToast" aria-live="polite"></div>
 
 <script type="module" src="/scripts/dispatch.js"></script>
 </body>

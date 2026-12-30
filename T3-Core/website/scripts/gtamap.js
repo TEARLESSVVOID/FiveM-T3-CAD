@@ -22,7 +22,9 @@ export function createTileMap(container, options) {
         zoom: 4,
         minZoom: 2,
         maxZoom: 6,
+        minNativeZoom: 0,
         maxNativeZoom: 5,
+        tileBounds: null,
         attribution: ''
     }, options || {});
 
@@ -132,11 +134,12 @@ export function createTileMap(container, options) {
         const h = el.clientHeight;
         if (!w || !h) { return; }
 
-        const nextZoom = Math.min(opt.maxNativeZoom, Math.max(0, Math.floor(view.zoom)));
+        const nextZoom = Math.min(opt.maxNativeZoom, Math.max(opt.minNativeZoom || 0, Math.floor(view.zoom)));
         if (nextZoom !== tileZoom) { demoteAll(); tileZoom = nextZoom; }
         const ts = SIZE * Math.pow(2, view.zoom - tileZoom);
         const o = origin(view.zoom);
         const count = Math.pow(2, tileZoom);
+        const bounds = opt.tileBounds && opt.tileBounds[tileZoom];
 
         const firstX = Math.floor(o.x / ts);
         const lastX = Math.floor((o.x + w) / ts);
@@ -147,6 +150,7 @@ export function createTileMap(container, options) {
         for (let tx = firstX; tx <= lastX; tx++) {
             for (let ty = firstY; ty <= lastY; ty++) {
                 if (tx < 0 || ty < 0 || tx >= count || ty >= count) { continue; }
+                if (bounds && (tx < bounds[0] || tx > bounds[1] || ty < bounds[2] || ty > bounds[3])) { continue; }
                 const key = tileZoom + '/' + tx + '/' + ty;
                 wanted.add(key);
                 let t = live.get(key);

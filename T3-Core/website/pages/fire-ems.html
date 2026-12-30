@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fire &amp; EMS MDT — T3 CAD</title>
+    <link rel="icon" href="/media/images/server-logo.webp" type="image/webp">
+    <link rel="stylesheet" href="/styles/fire-ems.css">
+</head>
+<body class="fe-body">
+<div class="fe-app" id="feApp">
+    <!-- 标题栏 -->
+    <header class="fe-titlebar">
+        <img class="fe-tb-logo" src="/media/images/server-logo.webp" alt="">
+        <span class="fe-tb-text" id="feTitle">T3 CAD Mobile - [Fire &amp; EMS]</span>
+        <span class="fe-tb-btns">
+            <button type="button" id="feThemeBtn" title="Toggle light / dark" aria-label="Toggle light / dark">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></svg>
+            </button>
+            <button type="button" id="feFullBtn" title="Toggle full screen" aria-label="Toggle full screen">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3"/></svg>
+            </button>
+            <button type="button" id="feHubBtn" title="Exit to hub" aria-label="Exit to hub">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+            </button>
+        </span>
+    </header>
+
+    <!-- 菜单行 -->
+    <nav class="fe-menus" id="feMenus">
+        <button type="button" data-menu="session">Login/Logout</button>
+        <button type="button" data-menu="calls">Calls</button>
+        <button type="button" data-menu="reports">Reports</button>
+        <button type="button" data-menu="info">Info</button>
+        <button type="button" data-menu="tools">Tools</button>
+        <button type="button" data-menu="help">Help</button>
+        <div class="fe-menu-drop" id="feMenuDrop" hidden></div>
+    </nav>
+
+    <!-- 状态行：Station / Unit / Call / Status / PANIC -->
+    <section class="fe-statusrow">
+        <label class="fe-st-field">Station:
+            <select id="feStation" aria-label="Station"></select>
+        </label>
+        <span class="fe-st-field">Unit: <b id="feUnit">—</b></span>
+        <span class="fe-st-field">Call: <b id="feCall">—</b></span>
+        <span class="fe-st-field fe-st-status">Status: <b id="feStatus">—</b></span>
+        <button type="button" class="fe-panic-top" id="fePanicTop" title="Raise a panic alert">PANIC</button>
+    </section>
+
+    <!-- 9 个工具按钮 -->
+    <div class="fe-toolbar" id="feToolbar"></div>
+
+    <!-- 12 个动作按钮 -->
+    <div class="fe-actionbar" id="feActionBar"></div>
+
+    <!-- 连接状态条（参考 ps-linkbar） -->
+    <div class="fe-linkbar" id="feLinkbar" title="Connected to the CAD"><span class="fe-linkdot"></span><span>Connected</span></div>
+
+    <!-- 工作区 -->
+    <main class="fe-workspace" id="feWorkspace">
+        <!-- 呼叫主界面 -->
+        <section class="fe-incident" id="feIncident">
+            <div class="fe-empty" id="feEmpty" hidden>
+                <h2>No active Fire / EMS calls</h2>
+                <p>Create an incident in the Dispatch console with a Fire or EMS response and it will appear on this terminal.</p>
+                <div class="fe-empty-actions">
+                    <button type="button" class="fe-chipbtn is-primary" id="feEmptyNew">New Call</button>
+                    <button type="button" class="fe-chipbtn" id="feEmptyCalls">Calls</button>
+                    <a class="fe-chipbtn" href="/dispatch">Open Dispatch</a>
+                </div>
+            </div>
+
+            <div class="fe-inc-wrap" id="feIncWrap">
+                <div class="fe-call-head">
+                    <div class="fe-call-title">
+                        <span class="fe-call-num" id="feCallNum">—</span>
+                        <span class="fe-prio" id="feCallPrio">P2</span>
+                        <span class="fe-call-type" id="feCallType">—</span>
+                    </div>
+                    <div class="fe-call-flags">
+                        <span class="fe-flag" id="feCallStatus">—</span>
+                        <span class="fe-flag" id="feCallAge">—</span>
+                        <button type="button" class="fe-chipbtn is-primary" id="feSelfAssign">SELF ASSIGN</button>
+                    </div>
+                </div>
+
+                <div class="fe-fields">
+                    <div class="fe-field is-wide"><span>Address</span><strong id="feFAddress">—</strong></div>
+                    <div class="fe-field"><span>Cross St.</span><strong id="feFCross">—</strong></div>
+                    <div class="fe-field"><span>Postal</span><strong id="feFPostal">—</strong></div>
+                    <div class="fe-field"><span>Caller</span><strong id="feFCaller">—</strong></div>
+                    <div class="fe-field"><span>Phone</span><strong id="feFPhone">—</strong></div>
+                    <div class="fe-field"><span>Case #</span><strong id="feFCase">—</strong></div>
+                    <div class="fe-field"><span>Units on Call</span><strong id="feFUnits">—</strong></div>
+                    <div class="fe-field"><span>Station</span><strong id="feFStation">—</strong></div>
+                </div>
+
+                <nav class="fe-tabs" id="feTabs" role="tablist">
+                    <button type="button" class="fe-tab is-active" data-tab="comments">COMMENTS</button>
+                    <button type="button" class="fe-tab" data-tab="patient">PATIENT</button>
+                    <button type="button" class="fe-tab" data-tab="units">UNITS</button>
+                    <button type="button" class="fe-tab" data-tab="info">INFO</button>
+                </nav>
+
+                <section class="fe-pane fe-pane-comments" id="feTabComments">
+                    <div class="fe-comments" id="feCommentList"></div>
+                    <form class="fe-comment-form" id="feCommentForm">
+                        <input id="feCommentInput" type="text" maxlength="220" placeholder="Add comment..." autocomplete="off" aria-label="Add comment">
+                        <button type="submit">Add</button>
+                    </form>
+                </section>
+                <section class="fe-pane" id="feTabPatient" hidden></section>
+                <section class="fe-pane" id="feTabUnits" hidden></section>
+                <section class="fe-pane" id="feTabInfo" hidden></section>
+            </div>
+        </section>
+
+        <!-- 地图视图（复用 gtamap.js） -->
+        <section class="fe-mapwrap" id="feMapWrap" hidden>
+            <div class="fe-map-stage" id="feMapStage"></div>
+            <div class="fe-map-search">
+                <input id="feMapSearch" type="text" placeholder="Go to postal, unit, or @place" autocomplete="off" aria-label="Go to postal, unit, or @place">
+            </div>
+            <div class="fe-map-zoom">
+                <button type="button" data-fezoom="in" title="Zoom in">+</button>
+                <button type="button" data-fezoom="out" title="Zoom out">−</button>
+            </div>
+            <div class="fe-map-legend">Calls · Units · Stations</div>
+        </section>
+
+        <!-- 其他内嵌面板（Calls / New Call / Patient Lookup / Queries / Record Info / Unit Times） -->
+        <section class="fe-panel" id="fePanel" hidden></section>
+    </main>
+
+    <!-- 底部信息条 -->
+    <footer class="fe-footbar">
+        <span id="feFootLeft">No location</span>
+        <span id="feFootRight">—</span>
+    </footer>
+</div>
+
+<!-- 登录 / 修改登录 -->
+<div class="fe-overlay" id="feLoginOverlay" hidden>
+    <form class="fe-login" id="feLoginForm" autocomplete="off">
+        <div class="fe-login-head">
+            <span class="fe-login-brand"><b>T3 CAD</b><i>Mobile</i></span>
+            <span class="fe-login-station">Los Santos</span>
+            <button type="button" class="fe-login-x" id="feLoginClose" aria-label="Close">×</button>
+        </div>
+        <div class="fe-login-body">
+            <div class="fe-login-sec">UNIT</div>
+            <div class="fe-login-row">
+                <label for="feLgDept">Department</label>
+                <select id="feLgDept">
+                    <option value="fire">SAFD — Fire</option>
+                    <option value="ems">LSEMS — EMS</option>
+                </select>
+            </div>
+            <div class="fe-login-row">
+                <label for="feLgApp">Apparatus</label>
+                <select id="feLgApp"></select>
+                <label class="fe-inline-lbl" for="feLgUnit">Unit #</label>
+                <input id="feLgUnit" type="text" maxlength="10" placeholder="e.g. 41">
+            </div>
+            <div class="fe-login-row fe-preview-row">
+                <label>Preview</label>
+                <div class="fe-preview" id="feLgPreview">SAFD 41 responds as IN QUARTERS / AVL</div>
+            </div>
+
+            <div class="fe-login-sec">OFFICER</div>
+            <div class="fe-login-row">
+                <label for="feLgRank">Rank</label>
+                <select id="feLgRank"></select>
+            </div>
+            <div class="fe-login-row">
+                <label for="feLgName">Name</label>
+                <input id="feLgName" type="text" maxlength="32" placeholder="First Last" required>
+            </div>
+            <div class="fe-login-row">
+                <label for="feLgBadge">Badge #</label>
+                <input id="feLgBadge" type="text" maxlength="8" placeholder="e.g. 5021">
+            </div>
+            <p class="fe-login-note">First time logging in? The name you enter here is saved to your MDT profile for next time.</p>
+
+            <div class="fe-login-sec">CAPABILITIES</div>
+            <div class="fe-cap-wrap">
+                <div class="fe-cap-col">
+                    <div class="fe-cap-title">Available</div>
+                    <select id="feLgCapAvail" multiple size="5" aria-label="Available capabilities"></select>
+                </div>
+                <div class="fe-cap-mid">
+                    <button type="button" class="fe-cap-btn" id="feCapAdd">&gt; Add</button>
+                    <button type="button" class="fe-cap-btn" id="feCapRemove">&lt; Remove</button>
+                </div>
+                <div class="fe-cap-col">
+                    <div class="fe-cap-title">Selected</div>
+                    <select id="feLgCapSel" multiple size="5" aria-label="Selected capabilities"></select>
+                </div>
+            </div>
+
+            <div class="fe-login-link">Link FiveM — connect your in-game character to this CAD profile so your unit appears on the live map. You only need to link once.</div>
+        </div>
+        <div class="fe-login-foot">
+            <button type="submit" class="fe-login-btn is-primary" id="feLoginSubmit">Log In</button>
+            <button type="button" class="fe-login-btn" id="feLoginHub">Hub</button>
+        </div>
+    </form>
+</div>
+
+<!-- 通用弹窗 -->
+<div class="fe-overlay" id="feModalOverlay" hidden>
+    <div class="fe-modal" id="feModal" role="dialog" aria-modal="true" aria-labelledby="feModalTitle">
+        <div class="fe-modal-head"><span id="feModalTitle">Dialog</span><button type="button" class="fe-modal-x" id="feModalClose" aria-label="Close">×</button></div>
+        <div class="fe-modal-body" id="feModalBody"></div>
+    </div>
+</div>
+
+<!-- 黑屏遮罩 -->
+<div class="fe-blackout" id="feBlackout" hidden>
+    <button type="button" id="feBlackoutExit">Tap to restore screen</button>
+</div>
+
+<div class="fe-toasts" id="toastRoot" aria-live="polite"></div>
+
+<script type="module" src="/scripts/fire-ems.js"></script>
+</body>
+</html>
