@@ -63,7 +63,7 @@
             "role": "Radio coordination",
             "color": "#9188b8",
             "visible": true,
-            "link": "/dept/dispatch",
+            "link": "/dispatch/prep",
             "agencyId": ""
         },
         {
@@ -137,5 +137,6 @@
         "enabled": true,
         "repo": "TEARLESSVVOID/FiveM-T3-CAD",
         "branch": "main"
-    }
+    },
+    "apiKey": "t3k_f8bec9fda56c956e5ddf32e8239654959d10"
 }

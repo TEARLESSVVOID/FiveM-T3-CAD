@@ -34,3 +34,7 @@ T3-Core/config/civilian.json
 T3-Core/config/t3cad.db
 T3-Core/config/t3cad.db-wal
 T3-Core/config/t3cad.db-shm
+
+# 本地地图源图与生成的瓦片（tools/minimap/build-tiles.js 可重新生成）
+tools/minimap/src/
+T3-Core/website/media/tiles/

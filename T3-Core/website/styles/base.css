@@ -183,3 +183,135 @@ a {
     from { opacity: 0; transform: translateY(10px); }
     to { opacity: 1; transform: translateY(0); }
 }
+
+/* ---------- Dispatch 页面共用基础（调度台 + 班前准备两页共享） ---------- */
+.dsp-body {
+    background-color: var(--bg);
+    background-image: none;
+    height: 100vh;
+    overflow: hidden;
+}
+
+.dsp-stage {
+    position: fixed;
+    inset: 0;
+    overflow: auto;
+}
+
+.dsp-stage.is-active {
+    animation: dsp-stage-in 0.4s var(--ease) both;
+}
+
+@keyframes dsp-stage-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+.dsp-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 18px;
+    border: 1px solid var(--hairline);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--text-1);
+    font-family: var(--font-ui);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease), transform 0.15s var(--ease), filter 0.15s var(--ease);
+}
+
+.dsp-btn:hover {
+    border-color: var(--hairline-strong);
+    background: var(--surface-2);
+}
+
+.dsp-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.dsp-btn-primary {
+    border-color: transparent;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+}
+
+.dsp-btn-primary:hover:not(:disabled) {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+}
+
+.dsp-btn-lg {
+    height: 46px;
+    padding: 0 24px;
+    font-size: 14px;
+}
+
+.dsp-btn-ghost {
+    background: transparent;
+}
+
+.dsp-btn-ghost:hover {
+    background: var(--surface);
+}
+
+.dsp-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.dsp-kicker {
+    display: inline-block;
+    margin-bottom: 12px;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+
+.dsp-overline {
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-3);
+}
+
+.dsp-toasts {
+    position: absolute;
+    right: 16px;
+    bottom: 40px;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+}
+
+.dsp-toast {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 13px;
+    border: 1px solid var(--hairline-strong);
+    border-left: 2px solid var(--accent);
+    border-radius: 7px;
+    background: var(--surface-2);
+    color: var(--text-1);
+    font-size: 12px;
+    box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.8);
+    animation: dsp-toast-in 0.2s var(--ease);
+}
+
+@keyframes dsp-toast-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+}

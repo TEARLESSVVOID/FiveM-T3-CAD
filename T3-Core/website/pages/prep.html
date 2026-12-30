@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dispatch Onboarding — T3 CAD</title>
+    <link rel="icon" href="/media/images/server-logo.webp" type="image/webp">
+    <link rel="preload" href="/media/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/media/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/media/fonts/plex-sans-500.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/media/fonts/plex-mono-400.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/styles/themes.css">
+    <link rel="stylesheet" href="/styles/base.css">
+    <link rel="stylesheet" href="/styles/prep.css">
+</head>
+<body class="dsp-body">
+
+<!-- ============================================================
+     阶段一：启动动画（点击门户 Dispatch 卡进入本页后的等待画面）
+     ============================================================ -->
+<div class="dsp-stage dsp-boot is-active" id="stage-boot" data-stage="boot">
+    <div class="dsp-boot-inner">
+        <div class="dsp-boot-brand">
+            <img class="dsp-boot-logo" id="bootLogo" src="/media/images/server-logo.webp" alt="" width="80" height="80">
+            <div class="dsp-boot-word">
+                <span class="dsp-boot-name" id="bootName">T3 CAD</span>
+                <span class="dsp-boot-tag mono">DISPATCH CONSOLE</span>
+            </div>
+        </div>
+        <div class="dsp-boot-meta">
+            <span class="dsp-boot-status mono" id="bootStatus">Initializing dispatch console</span>
+            <span class="dsp-boot-count mono" id="bootCount">00 / 05</span>
+        </div>
+        <div class="dsp-boot-rail"><div class="dsp-boot-fill" id="bootFill"></div></div>
+    </div>
+</div>
+
+<!-- ============================================================
+     阶段二：班前准备与麦克风检查
+     ============================================================ -->
+<div class="dsp-stage dsp-prep" id="stage-prep" data-stage="prep" hidden>
+    <header class="dsp-prep-top">
+        <div class="dsp-prep-brand">
+            <img class="dsp-prep-logo" id="prepLogo" src="/media/images/server-logo.webp" alt="" width="30" height="30">
+            <span class="dsp-prep-word" id="prepName">T3 CAD</span>
+            <span class="dsp-prep-sep" aria-hidden="true"></span>
+            <span class="dsp-prep-page mono">Dispatch Onboarding</span>
+        </div>
+        <div class="dsp-prep-clock mono" id="prepClock">--:--:--</div>
+    </header>
+
+    <main class="dsp-prep-main">
+        <section class="dsp-card dsp-checklist-card">
+            <span class="dsp-kicker mono">Step 1 — Station readiness</span>
+            <h1 class="dsp-prep-title">Before you start dispatching</h1>
+            <p class="dsp-prep-sub">Confirm your station is ready. Required items must be checked before the console unlocks.</p>
+            <ul class="dsp-checklist" id="prepChecklist"></ul>
+        </section>
+
+        <section class="dsp-card dsp-mic-card">
+            <span class="dsp-kicker mono">Step 2 — Microphone</span>
+            <h2 class="dsp-mic-title">Microphone check</h2>
+            <p class="dsp-prep-sub">Test your headset before taking the desk. Speak and watch the meter react.</p>
+
+            <div class="dsp-mic-meter" aria-hidden="true">
+                <div class="dsp-mic-meter-fill" id="micFill"></div>
+                <div class="dsp-mic-meter-ticks" id="micTicks"></div>
+            </div>
+            <div class="dsp-mic-readout">
+                <span class="dsp-mic-status mono" id="micStatus">Microphone not tested</span>
+                <span class="dsp-mic-level mono" id="micLevel">0%</span>
+            </div>
+
+            <div class="dsp-mic-device">
+                <span class="dsp-overline">Input device</span>
+                <span class="dsp-mic-device-name mono" id="micDevice">Default input</span>
+            </div>
+
+            <div class="dsp-mic-actions">
+                <button class="dsp-btn dsp-btn-primary" id="micTestBtn" type="button">Test microphone</button>
+                <button class="dsp-btn" id="micStopBtn" type="button" hidden>Stop test</button>
+            </div>
+            <p class="dsp-mic-note" id="micNote">In-game voice is handled by the server. This check only verifies your browser headset input.</p>
+        </section>
+    </main>
+
+    <footer class="dsp-prep-foot">
+        <div class="dsp-prep-foot-info">
+            <span class="dsp-overline">Operator</span>
+            <span class="dsp-prep-operator mono" id="prepOperator">Unassigned</span>
+            <span class="dsp-prep-sep" aria-hidden="true"></span>
+            <span class="dsp-overline">Callsign</span>
+            <span class="dsp-prep-callsign mono" id="prepCallsign">—</span>
+        </div>
+        <div class="dsp-prep-foot-actions">
+            <a class="dsp-btn dsp-btn-ghost" href="/">Cancel</a>
+            <button class="dsp-btn dsp-btn-primary dsp-btn-lg" id="enterBtn" type="button" disabled>
+                <span id="enterIcon"></span>
+                <span id="enterLabel">Enter dispatch</span>
+            </button>
+        </div>
+    </footer>
+</div>
+
+<!-- ============================================================
+     阶段三：连接动画（准备完成后跳转调度台前的过渡）
+     ============================================================ -->
+<div class="dsp-stage dsp-loading" id="stage-loading" data-stage="loading" hidden>
+    <div class="dsp-load-inner">
+        <div class="dsp-load-brand">
+            <img class="dsp-load-logo" id="loadLogo" src="/media/images/server-logo.webp" alt="" width="64" height="64">
+            <span class="dsp-load-word" id="loadName">T3 CAD</span>
+        </div>
+        <div class="dsp-load-status mono" id="loadStatus">Connecting to dispatch network</div>
+        <div class="dsp-load-rail"><div class="dsp-load-fill" id="loadFill"></div></div>
+        <div class="dsp-load-tip mono" id="loadTip">Desk 1 · LSC</div>
+    </div>
+</div>
+
+<div class="dsp-toasts" id="dspToast" aria-live="polite"></div>
+
+<script type="module" src="/scripts/prep.js"></script>
+</body>
+</html>

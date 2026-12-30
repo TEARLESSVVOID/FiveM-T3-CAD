@@ -53,7 +53,7 @@ const DEPARTMENT_DEFAULTS = [
     { id: 'police',   label: 'Police',   role: 'Patrol and investigations', color: '#5f7ea8', visible: true, link: '/dept/police' },
     { id: 'fire',     label: 'Fire',     role: 'Suppression and rescue',    color: '#b0603f', visible: true, link: '/dept/fire' },
     { id: 'ems',      label: 'EMS',      role: 'Medical response',          color: '#5f9c82', visible: true, link: '/dept/ems' },
-    { id: 'dispatch', label: 'Dispatch', role: 'Radio coordination',        color: '#9188b8', visible: true, link: '/dept/dispatch' },
+    { id: 'dispatch', label: 'Dispatch', role: 'Radio coordination',        color: '#9188b8', visible: true, link: '/dispatch/prep' },
     { id: 'dmv',      label: 'DMV',      role: 'Records and licensing',     color: '#a89a5f', visible: true, link: '/dept/dmv' },
     { id: 'law',      label: 'Law',      role: 'Legal counsel',             color: '#a878a0', visible: true, link: '/dept/law' },
     { id: 'admin',    label: 'Admin',    role: 'Server operations',         color: '#8b929c', visible: true, link: '/admin' }
@@ -349,6 +349,13 @@ function resolveFile(pathname) {
     }
     if (pathname === '/civ' || pathname === '/civ/' || pathname === '/civilian' || pathname === '/civilian/') {
         return path.join(BASE_DIR, 'pages', 'civ.html');
+    }
+    // 调度台：进入流程（班前准备）与控制台分为两个独立页面
+    if (pathname === '/dispatch' || pathname === '/dispatch/') {
+        return path.join(BASE_DIR, 'pages', 'dispatch.html');
+    }
+    if (pathname === '/dispatch/prep' || pathname === '/dispatch/prep/') {
+        return path.join(BASE_DIR, 'pages', 'prep.html');
     }
     for (const prefix in STATIC_DIRS) {
         if (!pathname.startsWith(prefix)) { continue; }

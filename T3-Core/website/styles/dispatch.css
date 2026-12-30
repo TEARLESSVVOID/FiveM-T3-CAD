@@ -1,0 +1,923 @@
+/* ============================================================
+   调度台（Dispatch Console）样式
+   - 本页只含调度台本体：/dispatch（控制台）
+   - 进入流程（启动动画 → 班前准备/麦克风 → 连接动画）已独立为
+     /dispatch/prep（styles/prep.css + scripts/prep.js），完成后跳转本页
+   - 共用基础（.dsp-body / .dsp-stage / .dsp-btn / 提示）在 base.css
+   目录：调度台 / 响应式
+   ============================================================ */
+
+/* ---------- 调度台 ---------- */
+.dsp-console {
+    overflow: hidden;
+}
+
+.cad {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--text-1);
+    font-family: var(--font-ui);
+    font-size: 12.5px;
+}
+
+/* 顶部菜单栏 */
+.cad-titlebar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 30px;
+    padding: 0 10px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--hairline);
+}
+
+.cad-menubar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    overflow: hidden;
+}
+
+.cad-menu-item {
+    padding: 4px 9px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-2);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.12s var(--ease), color 0.12s var(--ease);
+}
+
+.cad-menu-item:hover {
+    background: var(--surface-2);
+    color: var(--text-1);
+}
+
+.cad-title-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.cad-conn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11.5px;
+    color: var(--text-2);
+}
+
+.cad-conn-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #5f9c82;
+}
+
+.cad-winbtn {
+    width: 14px;
+    height: 12px;
+    border: 1px solid var(--hairline);
+    border-radius: 3px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.cad-winbtn:hover {
+    background: var(--surface-2);
+}
+
+/* 事件标签栏 */
+.cad-tabbar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 34px;
+    padding: 0 8px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--hairline);
+}
+
+.cad-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    padding: 0 12px;
+    border: 1px solid var(--hairline);
+    border-radius: 5px;
+    background: var(--surface);
+    color: var(--text-1);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.cad-tab.is-active {
+    border-color: rgba(var(--accent-rgb), 0.5);
+    background: var(--surface);
+}
+
+.cad-tab-id {
+    font-size: 11px;
+    color: var(--accent);
+}
+
+.cad-tabbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.cad-iconbtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 22px;
+    border: 1px solid var(--hairline);
+    border-radius: 5px;
+    background: var(--surface);
+    color: var(--text-2);
+    cursor: pointer;
+}
+
+.cad-iconbtn:hover {
+    border-color: var(--hairline-strong);
+    color: var(--text-1);
+}
+
+.cad-tabbar-sep,
+.cad-status-sep {
+    width: 1px;
+    height: 14px;
+    background: var(--hairline);
+}
+
+.cad-callnum {
+    font-size: 11.5px;
+    color: var(--text-2);
+}
+
+/* 主区布局：上（表单+地图）/ 下（待处理+单位），比例由 JS 拖动分隔条调整 */
+.cad-main {
+    display: grid;
+    grid-template-columns: minmax(0, var(--cad-col-top-a, 1.32fr)) 6px minmax(0, var(--cad-col-top-b, 1fr));
+    flex: var(--cad-row-top, 1.12) 1 0;
+    min-height: 0;
+}
+
+.cad-main-bottom {
+    flex: var(--cad-row-bot, 1) 1 0;
+    grid-template-columns: minmax(0, var(--cad-col-bot-a, 1fr)) 6px minmax(0, var(--cad-col-bot-b, 1fr));
+}
+
+/* ---------- 可拖动分隔条 ---------- */
+.cad-split {
+    position: relative;
+    z-index: 5;
+    background: transparent;
+    touch-action: none;
+}
+
+.cad-split.is-h {
+    flex: none;
+    height: 6px;
+    cursor: ns-resize;
+}
+
+.cad-split.is-v {
+    width: 6px;
+    cursor: ew-resize;
+}
+
+.cad-split::before {
+    content: '';
+    position: absolute;
+    background: var(--hairline);
+    transition: background-color 0.12s var(--ease);
+}
+
+.cad-split.is-h::before {
+    left: 0;
+    right: 0;
+    top: 2px;
+    bottom: 3px;
+}
+
+.cad-split.is-v::before {
+    top: 0;
+    bottom: 0;
+    left: 2px;
+    right: 3px;
+}
+
+.cad-split:hover::before,
+.cad-split.is-drag::before {
+    background: rgba(var(--accent-rgb), 0.75);
+}
+
+body.is-col-dragging {
+    cursor: ew-resize;
+    user-select: none;
+}
+
+body.is-row-dragging {
+    cursor: ns-resize;
+    user-select: none;
+}
+
+.cad-pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--bg);
+}
+
+.cad-pane + .cad-pane {
+    border-left: 1px solid var(--hairline);
+}
+
+.cad-pane-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    height: 28px;
+    padding: 0 12px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--hairline);
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--text-1);
+}
+
+.cad-pane-tag,
+.cad-pane-count {
+    font-size: 10.5px;
+    color: var(--text-3);
+}
+
+.cad-pane-tag {
+    color: var(--accent);
+}
+
+/* 板块头含最大化按钮时：标签/计数/时钟靠右、紧贴按钮 */
+.cad-pane-head > .cad-pane-tag,
+.cad-pane-head > .cad-pane-count,
+.cad-pane-head > .cad-map-clock {
+    margin-left: auto;
+}
+
+/* 板块最大化按钮（板块头右侧） */
+.cad-pane-max {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin-left: 2px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-3);
+    cursor: pointer;
+}
+
+.cad-pane-max:hover {
+    color: var(--text-1);
+    background: var(--surface-2);
+}
+
+/* 板块最大化状态（Alt+1..4 / 双击板块头）：只显示目标板块 */
+.cad[data-max] .cad-main {
+    display: none;
+}
+
+.cad[data-max] .cad-main.is-max-row {
+    display: block;
+    flex: 1 1 0;
+}
+
+.cad[data-max] .cad-split {
+    display: none;
+}
+
+.cad[data-max] .cad-pane {
+    display: none;
+}
+
+.cad[data-max] .cad-pane.is-max {
+    display: flex;
+    height: 100%;
+}
+
+/* 事件表单 */
+.cad-event-toolbar {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--hairline);
+}
+
+.cad-tbtn {
+    height: 24px;
+    padding: 0 11px;
+    border: 1px solid var(--hairline);
+    border-radius: 4px;
+    background: var(--surface-2);
+    color: var(--text-1);
+    font-family: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.12s var(--ease), background-color 0.12s var(--ease);
+}
+
+.cad-tbtn:hover {
+    border-color: var(--hairline-strong);
+    background: var(--surface);
+}
+
+.cad-tbtn-primary {
+    border-color: transparent;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+}
+
+.cad-tbtn-primary:hover {
+    background: var(--accent);
+    filter: brightness(1.06);
+}
+
+.cad-tbtn-alert {
+    border-color: rgba(208, 114, 92, 0.5);
+    color: #d0725c;
+}
+
+.cad-tbtn-alert:hover {
+    background: rgba(208, 114, 92, 0.12);
+}
+
+.cad-event-form {
+    flex: 1;
+    overflow: auto;
+    padding: 12px 12px 14px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    align-content: start;
+}
+
+.cad-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.cad-field.is-full {
+    grid-column: 1 / -1;
+}
+
+.cad-field-row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+}
+
+.cad-field label {
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-3);
+}
+
+.cad-field input,
+.cad-field select,
+.cad-field textarea {
+    width: 100%;
+    padding: 6px 9px;
+    border: 1px solid var(--hairline);
+    border-radius: 5px;
+    background: var(--surface-2);
+    color: var(--text-1);
+    font-family: var(--font-ui);
+    font-size: 12.5px;
+    outline: none;
+    transition: border-color 0.12s var(--ease);
+}
+
+.cad-field input:focus,
+.cad-field select:focus,
+.cad-field textarea:focus {
+    border-color: rgba(var(--accent-rgb), 0.6);
+}
+
+.cad-field input.mono,
+.cad-field .mono {
+    font-family: var(--font-mono);
+}
+
+.cad-field textarea {
+    resize: vertical;
+    min-height: 44px;
+}
+
+.cad-select-wrap {
+    position: relative;
+    display: block;
+}
+
+.cad-select-wrap select {
+    appearance: none;
+    padding-right: 26px;
+}
+
+.cad-select-caret {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    width: 0;
+    height: 0;
+    margin-top: -2px;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid var(--text-3);
+    pointer-events: none;
+}
+
+/* 事件子表（机构响应 / 事件号） */
+.cad-event-subtable {
+    grid-column: 1 / -1;
+    border: 1px solid var(--hairline);
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.cad-sub-head,
+.cad-sub-row {
+    display: grid;
+    grid-template-columns: 1.1fr 0.5fr 1.1fr 1fr;
+    gap: 8px;
+    padding: 5px 10px;
+    font-size: 11.5px;
+}
+
+.cad-sub-head {
+    background: var(--surface);
+    border-bottom: 1px solid var(--hairline);
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-3);
+}
+
+.cad-sub-row + .cad-sub-row {
+    border-top: 1px solid var(--hairline);
+}
+
+.cad-sub-row.is-active {
+    background: rgba(var(--accent-rgb), 0.08);
+}
+
+.cad-sub-rows {
+    max-height: 88px;
+    overflow: auto;
+}
+
+.cad-sub-cell {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cad-sub-foot {
+    padding: 6px 10px 8px;
+    border-top: 1px solid var(--hairline);
+}
+
+.cad-event-run {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cad-run-hint {
+    font-size: 11px;
+    color: var(--text-3);
+}
+
+/* 地图 */
+.cad-map-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.cad-map-clock {
+    font-size: 11.5px;
+    color: var(--accent);
+}
+
+/* 自研 GTA V 卫星瓦片地图（由 gtamap.js 生成 .gtamap-* 结构）
+   注意：容器自身负责尺寸与定位（本页为 .cad-map-wrap 的 flex 填充），
+   .gtamap 只做相对定位与裁剪，切勿用 absolute/inset:0，否则会脱离布局撑满整屏 */
+.gtamap {
+    position: relative;
+    overflow: hidden;
+    /* 与瓦片补边同色（纯黑）：地图外海面 / 未覆盖区域无缝融入 */
+    background: #000;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.gtamap.is-grabbing {
+    cursor: grabbing;
+}
+
+.gtamap-layer,
+.gtamap-markers {
+    position: absolute;
+    inset: 0;
+}
+
+.gtamap-tile {
+    position: absolute;
+    display: block;
+    max-width: none;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    opacity: 0;
+    transition: opacity 0.12s linear;
+}
+
+.gtamap-tile.is-loaded {
+    opacity: 1;
+}
+
+.gtamap-tile.is-error {
+    visibility: hidden;
+}
+
+.gtamap-marker {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(12, 14, 17, 0.85);
+    border: 1px solid var(--hairline-strong);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--text-1);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.gtamap-marker i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+}
+
+/* 地图缩放控件与出处标注 */
+.cad-map-controls {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.cad-map-ctrl {
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--hairline);
+    border-radius: 5px;
+    background: rgba(12, 14, 17, 0.85);
+    color: var(--text-1);
+    font-family: var(--font-ui);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.cad-map-ctrl:hover {
+    border-color: var(--hairline-strong);
+}
+
+.cad-map-attr {
+    position: absolute;
+    right: 8px;
+    bottom: 6px;
+    z-index: 3;
+    font-size: 10px;
+    color: var(--text-3);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+    pointer-events: none;
+}
+
+.cad-map-legend {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 6px 9px;
+    border: 1px solid var(--hairline);
+    border-radius: 6px;
+    background: rgba(12, 14, 17, 0.78);
+    font-size: 10.5px;
+    color: var(--text-2);
+}
+
+.cad-map-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.cad-map-legend i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+}
+
+/* 表格 */
+.cad-table-wrap {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+
+.cad-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+}
+
+.cad-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 6px 10px;
+    text-align: left;
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    background: var(--surface);
+    border-bottom: 1px solid var(--hairline);
+    white-space: nowrap;
+}
+
+.cad-table tbody td {
+    padding: 5px 10px;
+    color: var(--text-1);
+    border-bottom: 1px solid var(--hairline);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 240px;
+}
+
+.cad-table tbody tr {
+    cursor: pointer;
+}
+
+.cad-table tbody tr:hover {
+    background: var(--surface);
+}
+
+.cad-table tbody tr.is-selected {
+    background: rgba(var(--accent-rgb), 0.1);
+}
+
+.cad-table tbody tr.is-empty td {
+    color: var(--text-3);
+    cursor: default;
+    font-style: normal;
+}
+
+.cad-agency-tag {
+    display: inline-block;
+    min-width: 34px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    text-align: center;
+    color: var(--on-accent);
+}
+
+.cad-event-link {
+    font-family: var(--font-mono);
+    color: var(--accent);
+}
+
+.cad-table .is-mono {
+    font-family: var(--font-mono);
+}
+
+.cad-status-cell {
+    font-family: var(--font-mono);
+    font-size: 11px;
+}
+
+/* 底部状态栏 */
+.cad-statusbar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 26px;
+    padding: 0 12px;
+    background: var(--surface);
+    border-top: 1px solid var(--hairline);
+    font-size: 11px;
+    color: var(--text-2);
+}
+
+.cad-status-left,
+.cad-status-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.cad-status-conn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #5f9c82;
+}
+
+.cad-status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #5f9c82;
+}
+
+.cad-status-pending b { color: #d0725c; }
+.cad-status-available b { color: #5f9c82; }
+
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 940px) {
+    .cad-split {
+        display: none;
+    }
+
+    .cad-main {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1.2fr 1fr;
+        flex: none;
+        height: 60%;
+    }
+
+    .cad-main-bottom {
+        height: 40%;
+        border-top: 1px solid var(--hairline);
+    }
+
+    .cad-pane + .cad-pane {
+        border-left: none;
+        border-top: 1px solid var(--hairline);
+    }
+}
+
+/* ---------- 菜单下拉与交互反馈 ---------- */
+.cad-menu-drop {
+    position: absolute;
+    z-index: 40;
+    min-width: 200px;
+    padding: 6px;
+    border: 1px solid var(--hairline-strong);
+    border-radius: 8px;
+    background: var(--surface-2);
+    box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.8);
+    animation: dsp-toast-in 0.15s var(--ease);
+}
+
+.cad-menu-drop-item {
+    display: block;
+    width: 100%;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-1);
+    font-family: var(--font-ui);
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.cad-menu-drop-item:hover:not(:disabled) {
+    background: var(--surface);
+}
+
+.cad-menu-drop-item:disabled {
+    color: var(--text-3);
+    cursor: default;
+}
+
+/* ALERT 高优先级事件行：左侧告警条 + 缓慢闪烁 */
+.cad-table tbody tr.is-alert {
+    box-shadow: inset 2px 0 0 var(--danger, #c05a4a);
+    animation: cad-alert-blink 1.6s ease-in-out infinite;
+}
+
+@keyframes cad-alert-blink {
+    0%, 100% { background-color: transparent; }
+    50% { background-color: rgba(192, 90, 74, 0.14); }
+}
+
+/* ---------- 自定义右键菜单 ---------- */
+.cad-ctx-menu {
+    position: absolute;
+    z-index: 60;
+    min-width: 210px;
+    padding: 6px;
+    border: 1px solid var(--hairline-strong);
+    border-radius: 8px;
+    background: var(--surface-2);
+    box-shadow: 0 16px 34px -12px rgba(0, 0, 0, 0.85);
+    animation: dsp-toast-in 0.12s var(--ease);
+}
+
+.cad-ctx-item {
+    display: block;
+    width: 100%;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-1);
+    font-family: var(--font-ui);
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.cad-ctx-item:hover:not(:disabled) {
+    background: var(--surface);
+}
+
+.cad-ctx-item:disabled {
+    color: var(--text-3);
+    cursor: default;
+}
+
+.cad-ctx-item.is-alert {
+    color: var(--danger, #c05a4a);
+}
+
+.cad-ctx-sep {
+    height: 1px;
+    margin: 5px 6px;
+    background: var(--hairline);
+}
+
+/* ---------- 单位状态语义色 ---------- */
+.cad-status-cell.is-st-available { color: var(--ok, #6fae7f); font-weight: 600; }
+.cad-status-cell.is-st-enroute { color: var(--warn, #d0a23c); font-weight: 600; }
+.cad-status-cell.is-st-onscene { color: var(--info, #5f8fc0); font-weight: 600; }
+.cad-status-cell.is-st-oos { color: var(--danger, #c05a4a); font-weight: 600; }
+
+/* 地图上被选中单位标记高亮 */
+.gtamap-marker.is-target i {
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35);
+}

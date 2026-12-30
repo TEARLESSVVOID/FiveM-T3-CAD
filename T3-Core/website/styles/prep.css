@@ -1,0 +1,479 @@
+/* ============================================================
+   班前准备（Dispatch Prep / Onboarding）样式
+   - 独立页面 /dispatch/prep：启动动画 → 班前准备/麦克风检查 → 连接动画
+   - 完成后跳转 /dispatch 进入调度台
+   - 共用基础（.dsp-body / .dsp-stage / .dsp-btn / 提示）在 base.css
+   - 颜色/字体全部复用 themes.css 与 base.css 的令牌
+   ============================================================ */
+
+.dsp-prep-top a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* ---------- 启动动画 ---------- */
+.dsp-boot {
+    display: flex;
+    align-items: flex-end;
+    background:
+        linear-gradient(rgba(16, 17, 20, 0.55), rgba(16, 17, 20, 0.78)),
+        url("/media/images/portal-bg.webp") center / cover no-repeat fixed;
+}
+
+.dsp-boot-inner {
+    position: relative;
+    width: 100%;
+    padding: 0 40px 44px;
+}
+
+.dsp-boot-brand {
+    display: flex;
+    align-items: flex-end;
+    gap: 20px;
+    margin-bottom: 26px;
+}
+
+.dsp-boot-logo {
+    display: block;
+    width: 80px;
+    height: 80px;
+    object-fit: contain;
+}
+
+.dsp-boot-word {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-bottom: 6px;
+}
+
+.dsp-boot-name {
+    font-family: var(--font-display);
+    font-size: clamp(52px, 7vw, 84px);
+    font-weight: 600;
+    line-height: 0.86;
+    letter-spacing: 0.01em;
+    color: var(--text-1);
+}
+
+.dsp-boot-tag {
+    font-size: 12px;
+    letter-spacing: 0.22em;
+    color: var(--text-2);
+}
+
+.dsp-boot-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-2);
+}
+
+.dsp-boot-status {
+    animation: dsp-fade 0.4s var(--ease) both;
+}
+
+.dsp-boot-count {
+    color: var(--text-3);
+}
+
+.dsp-boot-rail {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.dsp-boot-fill,
+.dsp-load-fill {
+    width: 100%;
+    height: 100%;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 0.4s var(--ease);
+}
+
+@keyframes dsp-fade {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+/* ---------- 班前准备 ---------- */
+.dsp-prep {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--bg);
+    background-image:
+        radial-gradient(50% 60% at 78% 12%, rgba(var(--accent-rgb), 0.06) 0%, transparent 70%);
+}
+
+.dsp-prep-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    padding: 0 40px;
+    border-bottom: 1px solid var(--hairline);
+}
+
+.dsp-prep-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.dsp-prep-logo {
+    display: block;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    object-fit: contain;
+    background: var(--surface-2);
+}
+
+.dsp-prep-word {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: var(--text-1);
+}
+
+.dsp-prep-sep {
+    width: 1px;
+    height: 16px;
+    background: var(--hairline);
+}
+
+.dsp-prep-page {
+    font-size: 12px;
+    color: var(--text-2);
+}
+
+.dsp-prep-clock {
+    font-size: 13px;
+    color: var(--text-2);
+}
+
+.dsp-prep-main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    align-content: start;
+    width: 100%;
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 44px 40px 24px;
+}
+
+.dsp-card {
+    padding: 26px 26px 28px;
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    background: var(--surface);
+}
+
+.dsp-prep-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(30px, 4vw, 46px);
+    font-weight: 600;
+    line-height: 0.95;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    color: var(--text-1);
+}
+
+.dsp-prep-sub {
+    margin: 12px 0 20px;
+    max-width: 52ch;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--text-2);
+}
+
+/* 准备清单 */
+.dsp-checklist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dsp-check {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 13px 15px;
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    background: var(--surface-2);
+    cursor: pointer;
+    transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease);
+}
+
+.dsp-check:hover {
+    border-color: var(--hairline-strong);
+}
+
+.dsp-check.is-checked {
+    border-color: rgba(var(--accent-rgb), 0.5);
+    background: rgba(var(--accent-rgb), 0.06);
+}
+
+.dsp-check-box {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: 1px solid var(--hairline-strong);
+    border-radius: 6px;
+    color: transparent;
+    transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.dsp-check.is-checked .dsp-check-box {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+.dsp-check-body {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.dsp-check-label {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--text-1);
+}
+
+.dsp-check-label .dsp-req {
+    margin-left: 6px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+
+.dsp-check-hint {
+    font-size: 12px;
+    color: var(--text-3);
+}
+
+/* 麦克风检查卡 */
+.dsp-mic-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(24px, 3vw, 34px);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    color: var(--text-1);
+}
+
+.dsp-mic-meter {
+    position: relative;
+    height: 22px;
+    margin: 6px 0 10px;
+    border: 1px solid var(--hairline);
+    border-radius: 7px;
+    background: var(--surface-2);
+    overflow: hidden;
+}
+
+.dsp-mic-meter-fill {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.85), var(--accent));
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 0.06s linear;
+}
+
+.dsp-mic-meter-ticks {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    pointer-events: none;
+}
+
+.dsp-mic-meter-ticks span {
+    flex: 1;
+    border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.dsp-mic-meter-ticks span:last-child {
+    border-right: none;
+}
+
+.dsp-mic-readout {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.dsp-mic-status {
+    font-size: 12px;
+    color: var(--text-2);
+}
+
+.dsp-mic-status.is-live { color: var(--accent); }
+.dsp-mic-status.is-warn { color: #c8a24a; }
+.dsp-mic-status.is-error { color: #d0725c; }
+
+.dsp-mic-level {
+    font-size: 12px;
+    color: var(--text-3);
+}
+
+.dsp-mic-device {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 18px;
+    padding: 11px 13px;
+    border: 1px solid var(--hairline);
+    border-radius: 9px;
+    background: var(--surface-2);
+}
+
+.dsp-mic-device-name {
+    font-size: 12.5px;
+    color: var(--text-1);
+    word-break: break-all;
+}
+
+.dsp-mic-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.dsp-mic-note {
+    margin: 16px 0 0;
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--text-3);
+}
+
+/* 准备页底栏 */
+.dsp-prep-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    width: 100%;
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 20px 40px 30px;
+    border-top: 1px solid var(--hairline);
+}
+
+.dsp-prep-foot-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.dsp-prep-operator,
+.dsp-prep-callsign {
+    font-size: 12.5px;
+    color: var(--text-1);
+}
+
+.dsp-prep-foot-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* ---------- 连接动画 ---------- */
+.dsp-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--bg);
+}
+
+.dsp-load-inner {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    padding: 0 40px;
+    text-align: center;
+}
+
+.dsp-load-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+.dsp-load-logo {
+    display: block;
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+}
+
+.dsp-load-word {
+    font-family: var(--font-display);
+    font-size: 40px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    color: var(--text-1);
+}
+
+.dsp-load-status {
+    font-size: 12.5px;
+    color: var(--text-2);
+}
+
+.dsp-load-rail {
+    position: relative;
+    height: 2px;
+    margin: 18px 0 12px;
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.dsp-load-tip {
+    font-size: 11.5px;
+    color: var(--text-3);
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 940px) {
+    .dsp-prep-main {
+        grid-template-columns: 1fr;
+        padding: 28px 22px 16px;
+    }
+
+    .dsp-prep-top,
+    .dsp-prep-foot {
+        padding-left: 22px;
+        padding-right: 22px;
+    }
+
+    .dsp-boot-inner {
+        padding: 0 22px 34px;
+    }
+}
